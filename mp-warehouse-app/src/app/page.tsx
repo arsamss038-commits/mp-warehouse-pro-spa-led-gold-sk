@@ -1,6 +1,6 @@
 "use client";
 
-import { MouseEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { CSSProperties, MouseEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { BarChart3, Boxes, ClipboardCheck, Package, ShieldCheck, TriangleAlert, Warehouse, Waves } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import seedItems from "./items.json";
@@ -70,8 +70,8 @@ function NotificationDrawer({ open, toasts, onClose }: { open: boolean; toasts: 
   );
 }
 
-function GlassPanel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`glass-panel ${className}`}>{children}</section>;
+function GlassPanel({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <section className={`glass-panel ${className}`} style={style}>{children}</section>;
 }
 
 function GlassCard({ children, className = "", onMouseMove }: { children: ReactNode; className?: string; onMouseMove?: (event: MouseEvent<HTMLElement>) => void }) {
@@ -117,6 +117,7 @@ export default function Home() {
   const [securityPopover, setSecurityPopover] = useState(false);
   const [movementSheet, setMovementSheet] = useState(false);
   const [inspectItem, setInspectItem] = useState<(Item & { calculated?: number; diff?: number; dest?: string; qty?: number; auditStatus?: string }) | null>(null);
+  const [inspectPosition, setInspectPosition] = useState({ x: 18, y: 18 });
   const [selectedCode, setSelectedCode] = useState("");
   const [movementPreview, setMovementPreview] = useState({ code: SEED[0]?.code || "", status: "ENTRE", qty: 0 });
   const [search, setSearch] = useState("");
@@ -362,7 +363,17 @@ export default function Home() {
             </GlassPanel>}
             {!canEdit && <GlassPanel className="read-only-banner"><ShieldCheck size={18} /><div><strong>وضع مراقبة فقط</strong><p>لا يمكن التعديل أو الحذف بصلاحية مراقب الجودة.</p></div></GlassPanel>}
             <GlassPanel className="panel"><h2>سجل الحركات ({movements.length})</h2><div className="table-wrap"><table><thead><tr><th>السند</th><th>التاريخ</th><th>الكود</th><th>الحالة</th><th>الكمية</th><th>الوجهة</th>{canEdit && <th>إجراء</th>}</tr></thead><tbody>
-              {movements.map(m => <tr key={m.id} onMouseEnter={() => setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string })} onClick={() => { setSelectedCode(m.code); setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string }); }}><td>{m.doc}</td><td>{m.date}</td><td>{m.code}</td><td><span className={m.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{m.status === "ENTRE" ? "ENTREE" : m.status}</span></td><td>{m.qty}</td><td>{m.dest || "-"}</td>{canEdit && <td><button className="danger" onClick={event => { event.stopPropagation(); deleteMovement(m.id); }}>حذف</button></td>}</tr>)}
+              {movements.map(m => <tr key={m.id}
+                onMouseEnter={event => {
+                  setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string });
+                  setInspectPosition({ x: Math.max(12, event.clientX - 340), y: Math.min(window.innerHeight - 220, event.clientY + 18) });
+                }}
+                onMouseMove={event => setInspectPosition({
+                  x: Math.max(12, Math.min(window.innerWidth - 348, event.clientX + 18)),
+                  y: Math.max(12, Math.min(window.innerHeight - 220, event.clientY + 18))
+                })}
+                onMouseLeave={() => setInspectItem(null)}
+                onClick={event => { event.stopPropagation(); setSelectedCode(m.code); setInspectPosition({ x: Math.max(12, event.clientX - 340), y: Math.min(window.innerHeight - 220, event.clientY + 18) }); setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string }); }}><td>{m.doc}</td><td>{m.date}</td><td>{m.code}</td><td><span className={m.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{m.status === "ENTRE" ? "ENTREE" : m.status}</span></td><td>{m.qty}</td><td>{m.dest || "-"}</td>{canEdit && <td><button className="danger" onClick={event => { event.stopPropagation(); setInspectItem(null); deleteMovement(m.id); }}>حذف</button></td>}</tr>)}
             </tbody></table></div></GlassPanel>
           </>
         )}
@@ -388,7 +399,7 @@ export default function Home() {
         </div>
       )}
       {inspectItem && (
-        <GlassPanel className="floating-inspect-card">
+        <GlassPanel className="floating-inspect-card" style={{ left: inspectPosition.x, top: inspectPosition.y, right: "auto", bottom: "auto" }}>
           <button className="inspect-close" onClick={() => setInspectItem(null)} aria-label="إغلاق بطاقة الفحص">×</button>
           <span>فحص الصنف</span><strong>{inspectItem.code}</strong>
           <p>{inspectItem.name}</p>
