@@ -1,4 +1,4 @@
 :HL["/mp-warehouse-pro-spa-led-gold-sk/_next/static/chunks/05l1a7h668k8r.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"naSqZju5FX4U7YyBHkEX5","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"rlRzTmVflUtuwnPT-sLcC","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

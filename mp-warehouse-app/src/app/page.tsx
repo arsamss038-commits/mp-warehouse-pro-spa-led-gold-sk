@@ -20,6 +20,7 @@ const PINS: Record<Role, string> = {
 };
 
 const SEED: Item[] = seedItems as Item[];
+const formatNumber = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(value);
 
 type ToastSeverity = "success" | "warning" | "error" | "info";
 type LiquidToast = {
@@ -290,7 +291,7 @@ export default function Home() {
                 <GlassCard key={card.label} className={`kpi-card kpi-${card.tone}`} onMouseMove={enableGlassTilt as (event: MouseEvent<HTMLElement>) => void}>
                   <div onMouseLeave={resetGlassTilt as (event: MouseEvent<HTMLElement>) => void} className="kpi-content">
                     <div className="kpi-icon">{card.icon}</div>
-                    <div><span>{card.label}</span><strong>{card.value.toLocaleString("ar-EG")}</strong></div>
+                    <div><span>{card.label}</span><strong>{formatNumber(card.value)}</strong></div>
                   </div>
                 </GlassCard>
               ))}
@@ -352,7 +353,7 @@ export default function Home() {
               </div>
               <div className="movement-live-preview" aria-live="polite">
                 <span>معاينة الحركة الحية</span>
-                <strong><span className={movementPreview.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{movementPreview.status === "ENTRE" ? "ENTREE" : movementPreview.status}</span><b>{movementPreview.qty.toLocaleString("ar-EG")}</b><em>{items.find(i => i.code === movementPreview.code)?.code || "-"}</em></strong>
+                <strong><span className={movementPreview.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{movementPreview.status === "ENTRE" ? "ENTREE" : movementPreview.status}</span><b>{formatNumber(movementPreview.qty)}</b><em>{items.find(i => i.code === movementPreview.code)?.code || "-"}</em></strong>
               </div>
             </GlassPanel>}
             {!canEdit && <GlassPanel className="read-only-banner"><ShieldCheck size={18} /><div><strong>وضع مراقبة فقط</strong><p>لا يمكن التعديل أو الحذف بصلاحية مراقب الجودة.</p></div></GlassPanel>}
@@ -387,7 +388,7 @@ export default function Home() {
           <button className="inspect-close" onClick={() => setInspectItem(null)} aria-label="إغلاق بطاقة الفحص">×</button>
           <span>فحص الصنف</span><strong>{inspectItem.code}</strong>
           <p>{inspectItem.name}</p>
-          <div className="inspect-grid"><div><span>الوجهة</span><b>{inspectItem.dest || inspectItem.placement || "-"}</b></div><div><span>الكمية</span><b>{inspectItem.qty?.toLocaleString("ar-EG") || inspectItem.final}</b></div><div><span>التدقيق</span><b className={inspectItem.auditStatus === "SORTIE" ? "warn" : "ok"}>{inspectItem.auditStatus || "مطابق"}</b></div></div>
+          <div className="inspect-grid"><div><span>الوجهة</span><b>{inspectItem.dest || inspectItem.placement || "-"}</b></div><div><span>الكمية</span><b>{formatNumber(inspectItem.qty ?? inspectItem.final)}</b></div><div><span>التدقيق</span><b className={inspectItem.auditStatus === "SORTIE" ? "warn" : "ok"}>{inspectItem.auditStatus || "مطابق"}</b></div></div>
         </GlassPanel>
       )}
       <NotificationDrawer open={notificationDrawer} toasts={toasts} onClose={() => setNotificationDrawer(false)} />
