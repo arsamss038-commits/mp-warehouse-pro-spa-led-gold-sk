@@ -2,3 +2,5 @@
 *.log
 _warehouse_check.js
 .vscode/
+mp-warehouse-app/node_modules/
+mp-warehouse-app/.next/
