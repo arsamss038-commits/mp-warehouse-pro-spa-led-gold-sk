@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { MouseEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { BarChart3, Boxes, ClipboardCheck, Package, ShieldCheck, TriangleAlert, Warehouse, Waves } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import seedItems from "./items.json";
 import seedMovements from "./movements.json";
 import seedWaste from "./waste.json";
@@ -18,6 +20,39 @@ const PINS: Record<Role, string> = {
 };
 
 const SEED: Item[] = seedItems as Item[];
+
+function GlassPanel({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`glass-panel ${className}`}>{children}</section>;
+}
+
+function GlassCard({ children, className = "", onMouseMove }: { children: ReactNode; className?: string; onMouseMove?: (event: MouseEvent<HTMLElement>) => void }) {
+  return <article className={`glass-card ${className}`} onMouseMove={onMouseMove}>{children}</article>;
+}
+
+function GlassNav({ children }: { children: ReactNode }) {
+  return <nav className="glass-nav" aria-label="أقسام التطبيق">{children}</nav>;
+}
+
+function GlassTooltip({ label, children }: { label: string; children: ReactNode }) {
+  return <span className="glass-tooltip" data-tooltip={label}>{children}</span>;
+}
+
+function enableGlassTilt(event: MouseEvent<HTMLElement>) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const element = event.currentTarget;
+  const rect = element.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width - 0.5;
+  const y = (event.clientY - rect.top) / rect.height - 0.5;
+  element.style.setProperty("--tilt-x", `${x * 5}deg`);
+  element.style.setProperty("--tilt-y", `${y * -5}deg`);
+  element.style.setProperty("--light-x", `${(x + 0.5) * 100}%`);
+  element.style.setProperty("--light-y", `${(y + 0.5) * 100}%`);
+}
+
+function resetGlassTilt(event: MouseEvent<HTMLElement>) {
+  event.currentTarget.style.setProperty("--tilt-x", "0deg");
+  event.currentTarget.style.setProperty("--tilt-y", "0deg");
+}
 
 export default function Home() {
   const [role, setRole] = useState<Role | null>(null);
@@ -114,20 +149,21 @@ export default function Home() {
   if (!role) {
     return (
       <main className="login-shell">
-        <section className="login-card">
-          <div className="brand">MP</div>
-          <h1>MP Warehouse Pro</h1>
-          <p>SPA LED GOLD SK</p>
-          <label>الدور
+        <div className="liquid-orb orb-one" />
+        <div className="liquid-orb orb-two" />
+        <GlassPanel className="login-card">
+          <div className="brand liquid-logo"><span>MP</span></div>
+          <div className="login-heading"><h1>MP Warehouse Pro</h1><p>SPA LED GOLD SK</p></div>
+          <label><span>الدور</span>
             <select value={loginRole} onChange={e => setLoginRole(e.target.value as Role)}>
               {Object.keys(PINS).map(r => <option key={r}>{r}</option>)}
             </select>
           </label>
-          <label>الرقم السري
+          <label><span>الرقم السري</span>
             <input type="password" inputMode="numeric" value={pin} onChange={e => setPin(e.target.value)} onKeyDown={e => e.key === "Enter" && login()} />
           </label>
-          <button onClick={login}>دخول آمن</button>
-        </section>
+          <button className="primary-liquid" onClick={login}><ShieldCheck size={18} />دخول آمن</button>
+        </GlassPanel>
       </main>
     );
   }
@@ -137,42 +173,91 @@ export default function Home() {
   return (
     <div className="app-shell">
       <header>
-        <div className="brand-line"><div className="brand small">MP</div><div><h1>MP Warehouse Pro</h1><span>SPA LED GOLD SK</span></div></div>
+        <div className="brand-line"><div className="brand small liquid-logo"><span>MP</span></div><div><h1>MP Warehouse Pro</h1><span>SPA LED GOLD SK</span></div></div>
         <div className="header-actions">
           <input type="search" placeholder="بحث شامل..." value={search} onChange={e => setSearch(e.target.value)} />
-          <span className="role">{role}</span>
+          <span className="role"><ShieldCheck size={14} />{role}</span>
           <button className="ghost" onClick={() => { sessionStorage.clear(); setRole(null); }}>خروج</button>
         </div>
       </header>
-      <nav>
+      <GlassNav>
         {[
-          ["dashboard", "لوحة التحكم"],
-          ["movements", "حركة المواد"],
-          ["database", "قاعدة المطابقة"],
-          ["waste", "حركة الهدر"],
-          ["audit", "سجل التدقيق"],
-        ].map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
-      </nav>
+          ["dashboard", "لوحة التحكم", <Waves key="d" size={16} />],
+          ["movements", "حركة المواد", <Package key="m" size={16} />],
+          ["database", "قاعدة المطابقة", <ClipboardCheck key="db" size={16} />],
+          ["waste", "حركة الهدر", <TriangleAlert key="w" size={16} />],
+          ["audit", "سجل التدقيق", <ShieldCheck key="a" size={16} />],
+        ].map(([id, label, icon]) => <button key={String(id)} className={tab === id ? "active" : ""} onClick={() => setTab(String(id))}>{icon}{label}</button>)}
+      </GlassNav>
       <main>
+        <GlassPanel className="security-banner">
+          <div className="banner-icon"><ShieldCheck size={20} /></div>
+          <div><strong>تذكير أمني للإنتاج</strong><p>يُرجى تدوير الأرقام السرية الافتراضية، والبيانات مخزنة محلياً فقط حتى الربط بـ Supabase أو مصادقة خلفية.</p></div>
+          <span className="banner-status">{role}</span>
+        </GlassPanel>
         {tab === "dashboard" && (
           <>
             <section className="kpis">
-              <article><span>إجمالي الأصناف</span><strong>{items.length}</strong></article>
-              <article><span>رصيد موجب</span><strong className="ok">{positive}</strong></article>
-              <article><span>رصيد صفري/سالب</span><strong className="warn">{alertCount}</strong></article>
-              <article><span>الحركات</span><strong>{movements.length}</strong></article>
+              {[
+                { label: "إجمالي الأصناف", value: items.length, icon: <Boxes size={20} />, tone: "cyan" },
+                { label: "رصيد موجب", value: positive, icon: <Warehouse size={20} />, tone: "green" },
+                { label: "رصيد صفري/سالب", value: alertCount, icon: <TriangleAlert size={20} />, tone: "amber" },
+                { label: "الحركات", value: movements.length, icon: <BarChart3 size={20} />, tone: "violet" },
+              ].map(card => (
+                <GlassCard key={card.label} className={`kpi-card kpi-${card.tone}`} onMouseMove={enableGlassTilt as (event: MouseEvent<HTMLElement>) => void}>
+                  <div onMouseLeave={resetGlassTilt as (event: MouseEvent<HTMLElement>) => void} className="kpi-content">
+                    <div className="kpi-icon">{card.icon}</div>
+                    <div><span>{card.label}</span><strong>{card.value.toLocaleString("ar-EG")}</strong></div>
+                  </div>
+                </GlassCard>
+              ))}
             </section>
-            <section className="panel">
+            <section className="chart-grid">
+              <GlassPanel className="chart-panel">
+                <div className="panel-heading"><div><span>المخزون</span><h2>حالة الأصناف</h2></div><strong>{items.length}</strong></div>
+                <div className="chart-box">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <defs><linearGradient id="positive3d" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#67e8f9" /><stop offset="100%" stopColor="#10b981" /></linearGradient><linearGradient id="alert3d" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#fde68a" /><stop offset="100%" stopColor="#f59e0b" /></linearGradient></defs>
+                      <Pie data={[{ name: "رصيد موجب", value: positive }, { name: "تحتاج تموين", value: alertCount }]} dataKey="value" innerRadius="58%" outerRadius="82%" paddingAngle={4} stroke="none">
+                        <Cell fill="url(#positive3d)" /><Cell fill="url(#alert3d)" />
+                      </Pie>
+                      <Tooltip contentStyle={{ direction: "rtl", borderRadius: 12, border: "1px solid #334155", background: "#0b1222", color: "#e5eefc" }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </GlassPanel>
+              <GlassPanel className="chart-panel">
+                <div className="panel-heading"><div><span>المطابقة</span><h2>الحالة المحاسبية</h2></div><strong>{recon.filter(i => i.diff !== 0).length}</strong></div>
+                <div className="chart-box">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={[{ name: "متطابق", value: recon.filter(i => i.diff === 0).length }, { name: "فروق", value: recon.filter(i => i.diff !== 0).length }]} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
+                      <defs><linearGradient id="bar3d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a5b4fc" /><stop offset="100%" stopColor="#6366f1" /></linearGradient></defs>
+                      <CartesianGrid strokeDasharray="3 5" stroke="rgba(148,163,184,.12)" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fill: "#aab8ce", fontSize: 12 }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fill: "#7f8da5", fontSize: 11 }} axisLine={false} tickLine={false} />
+                      <Tooltip cursor={{ fill: "rgba(99,102,241,.08)" }} contentStyle={{ direction: "rtl", borderRadius: 12, border: "1px solid #334155", background: "#0b1222", color: "#e5eefc" }} />
+                      <Bar dataKey="value" fill="url(#bar3d)" radius={[10, 10, 3, 3]} maxBarSize={68} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </GlassPanel>
+              <GlassPanel className="chart-panel waste-card">
+                <div className="panel-heading"><div><span>الهدر</span><h2>حركة الهدر</h2></div><strong>0</strong></div>
+                <div className="waste-empty"><div className="waste-orb"><TriangleAlert size={28} /></div><h3>لا توجد سجلات هدر</h3><p>ملف Excel الحالي لا يحتوي حركات هدر مسجلة.</p>{canEdit ? <button onClick={() => setTab("waste")}>عرض قسم الهدر</button> : <GlassTooltip label="حساب مراقب الجودة للقراءة فقط"><button disabled>عرض قسم الهدر</button></GlassTooltip>}</div>
+              </GlassPanel>
+            </section>
+            <GlassPanel className="panel">
               <h2>تنبيهات المخزون</h2>
               <div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الموقع</th><th>الابتدائي</th><th>النهائي</th><th>الحالة</th></tr></thead><tbody>
                 {filteredItems.filter(i => i.final <= 0).map(i => <tr key={i.code}><td>{i.code}</td><td>{i.name}</td><td>{i.placement}</td><td>{i.initial}</td><td>{i.final}</td><td className="warn">تحتاج تموين</td></tr>)}
               </tbody></table></div>
-            </section>
+            </GlassPanel>
           </>
         )}
         {tab === "movements" && (
           <>
-            {canEdit && <section className="panel form-panel">
+            {canEdit && <GlassPanel className="form-panel">
               <h2>تسجيل حركة جديدة</h2>
               <div className="form-grid">
                 <label>الصنف<select id="movement-code">{items.map(i => <option value={i.code} key={i.code}>{i.code} — {i.name}</option>)}</select></label>
@@ -181,24 +266,25 @@ export default function Home() {
                 <label>الوجهة<input id="movement-dest" /></label>
                 <button onClick={addMovement}>حفظ الحركة</button>
               </div>
-            </section>}
-            <section className="panel"><h2>سجل الحركات ({movements.length})</h2><div className="table-wrap"><table><thead><tr><th>السند</th><th>التاريخ</th><th>الكود</th><th>الحالة</th><th>الكمية</th><th>الوجهة</th>{canEdit && <th>إجراء</th>}</tr></thead><tbody>
+            </GlassPanel>}
+            {!canEdit && <GlassPanel className="read-only-banner"><ShieldCheck size={18} /><div><strong>وضع مراقبة فقط</strong><p>لا يمكن التعديل أو الحذف بصلاحية مراقب الجودة.</p></div></GlassPanel>}
+            <GlassPanel className="panel"><h2>سجل الحركات ({movements.length})</h2><div className="table-wrap"><table><thead><tr><th>السند</th><th>التاريخ</th><th>الكود</th><th>الحالة</th><th>الكمية</th><th>الوجهة</th>{canEdit && <th>إجراء</th>}</tr></thead><tbody>
               {movements.map(m => <tr key={m.id}><td>{m.doc}</td><td>{m.date}</td><td>{m.code}</td><td>{m.status}</td><td>{m.qty}</td><td>{m.dest || "-"}</td>{canEdit && <td><button className="danger" onClick={() => deleteMovement(m.id)}>حذف</button></td>}</tr>)}
-            </tbody></table></div></section>
+            </tbody></table></div></GlassPanel>
           </>
         )}
         {tab === "database" && (
-          <section className="panel"><h2>المطابقة المحاسبية</h2><div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الموقع</th><th>الوحدة</th><th>الابتدائي</th><th>المحسوب</th><th>النهائي</th><th>الفرق</th></tr></thead><tbody>
+          <GlassPanel className="panel"><h2>المطابقة المحاسبية</h2><div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الموقع</th><th>الوحدة</th><th>الابتدائي</th><th>المحسوب</th><th>النهائي</th><th>الفرق</th></tr></thead><tbody>
             {filteredItems.map(i => <tr key={i.code}><td>{i.code}</td><td>{i.name}</td><td>{i.placement}</td><td>{i.unit}</td><td>{i.initial}</td><td>{i.calculated}</td><td>{i.final}</td><td className={i.diff === 0 ? "ok" : "warn"}>{i.diff}</td></tr>)}
-          </tbody></table></div></section>
+          </tbody></table></div></GlassPanel>
         )}
         {tab === "waste" && (
-          <section className="panel"><h2>حركة الهدر ({waste.length})</h2><div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>الكود</th><th>الصنف</th><th>الحالة</th><th>الكمية</th><th>الوحدة</th><th>الوجهة</th></tr></thead><tbody>
+          <GlassPanel className="panel"><h2>حركة الهدر ({waste.length})</h2><div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>الكود</th><th>الصنف</th><th>الحالة</th><th>الكمية</th><th>الوحدة</th><th>الوجهة</th></tr></thead><tbody>
             {waste.map(w => <tr key={w.id}><td>{w.date}</td><td>{w.code}</td><td>{w.name}</td><td>{w.status}</td><td>{w.qty}</td><td>{w.unit}</td><td>{w.dest}</td></tr>)}
-          </tbody></table></div>{waste.length === 0 && <p className="muted">لا توجد سجلات هدر في ملف Excel الحالي.</p>}</section>
+          </tbody></table></div>{waste.length === 0 && <div className="waste-empty inline-empty"><div className="waste-orb"><TriangleAlert size={28} /></div><h3>لا توجد سجلات هدر</h3><p>ملف Excel الحالي لا يحتوي حركات هدر مسجلة.</p>{canEdit ? <button onClick={() => setTab("movements")}>تسجيل حركة مرتبطة</button> : <GlassTooltip label="حساب مراقب الجودة للقراءة فقط"><button disabled>تسجيل حركة مرتبطة</button></GlassTooltip>}</div>}</GlassPanel>
         )}
         {tab === "audit" && (
-          <section className="panel"><h2>سجل التدقيق</h2><p className="muted">تُحفظ العمليات في سجل المتصفح المحلي. ربط Supabase سيتيح السجل المركزي غير القابل للتعديل.</p><div className="audit">{movements.map(m => <div key={m.id}><span>{m.date}</span><strong>{m.status}</strong><span>{m.code} — {m.qty}</span></div>)}</div></section>
+          <GlassPanel className="panel"><h2>سجل التدقيق</h2><p className="muted">تُحفظ العمليات في سجل المتصفح المحلي. ربط Supabase سيتيح السجل المركزي غير القابل للتعديل.</p><div className="audit">{movements.map(m => <div key={m.id}><span>{m.date}</span><strong>{m.status}</strong><span>{m.code} — {m.qty}</span></div>)}</div></GlassPanel>
         )}
       </main>
       {toast && <div className="toast">{toast}</div>}
