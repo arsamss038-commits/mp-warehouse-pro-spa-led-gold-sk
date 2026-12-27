@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import seedItems from "./items.json";
+import seedMovements from "./movements.json";
+import seedWaste from "./waste.json";
 
 type Role = "أمين المخزن" | "Chief Technical Coordinator" | "PLANNING" | "مراقب الجودة";
 type Item = { code: string; name: string; placement: string; unit: "UN" | "KG" | "L"; initial: number; final: number };
-type Movement = { id: string; doc: string; date: string; code: string; status: "ENTRE" | "SORTIE" | "RETOUR"; qty: number; dest: string };
+type Movement = { id: string; doc: string; date: string; code: string; name?: string; status: "ENTRE" | "SORTIE" | "RETOUR"; qty: number; unit?: string; dest: string; supplier?: string; note?: string };
+type WasteMovement = { id: string; date: string; code: string; name?: string; status: "ENTRE" | "SORTIE"; qty: number; unit?: string; dest: string };
 
 const PINS: Record<Role, string> = {
   "أمين المخزن": "1101",
@@ -13,31 +17,35 @@ const PINS: Record<Role, string> = {
   "مراقب الجودة": "3303",
 };
 
-const SEED: Item[] = [
-  { code: "AL004", name: "BAGS ADA SPECIAL", placement: "MG SECONDARY MAN", unit: "UN", initial: 322904, final: 322714 },
-  { code: "AL067", name: "MASTER CASE FR TWO APPLE", placement: "MG MOL SECONDARY AUTO", unit: "UN", initial: 0, final: 760 },
-  { code: "AL110", name: "ALGINATE DE SODIOUM E401", placement: "MG SNUSE", unit: "KG", initial: 0, final: 24.5 },
-  { code: "AE057", name: "GLYCOL USP", placement: "MG PRIMARY", unit: "KG", initial: 16371.2, final: 14974.049 },
-  { code: "AE058", name: "GLYCERIN", placement: "MG PRIMARY", unit: "KG", initial: 20000, final: 17350 },
-  { code: "AE077", name: "NICOTINE PURE EP E-LQUID", placement: "MG NICOTINE", unit: "L", initial: 218, final: 209.588 },
-];
+const SEED: Item[] = seedItems as Item[];
 
 export default function Home() {
   const [role, setRole] = useState<Role | null>(null);
   const [loginRole, setLoginRole] = useState<Role>("أمين المخزن");
   const [pin, setPin] = useState("");
   const [items, setItems] = useState<Item[]>(SEED);
-  const [movements, setMovements] = useState<Movement[]>([]);
+  const [movements, setMovements] = useState<Movement[]>(seedMovements as Movement[]);
+  const [waste, setWaste] = useState<WasteMovement[]>(seedWaste as WasteMovement[]);
   const [tab, setTab] = useState("dashboard");
   const [toast, setToast] = useState("");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
     try {
-      const savedItems = localStorage.getItem("mp_items");
-      const savedMovements = localStorage.getItem("mp_movements");
-      if (savedItems) setItems(JSON.parse(savedItems));
-      if (savedMovements) setMovements(JSON.parse(savedMovements));
+      const dataVersion = localStorage.getItem("mp_data_version");
+      if (dataVersion === "2026-12-27-xlsx") {
+        const savedItems = localStorage.getItem("mp_items");
+        const savedMovements = localStorage.getItem("mp_movements");
+        const savedWaste = localStorage.getItem("mp_waste");
+        if (savedItems) setItems(JSON.parse(savedItems));
+        if (savedMovements) setMovements(JSON.parse(savedMovements));
+        if (savedWaste) setWaste(JSON.parse(savedWaste));
+      } else {
+        localStorage.setItem("mp_data_version", "2026-12-27-xlsx");
+        localStorage.setItem("mp_items", JSON.stringify(SEED));
+        localStorage.setItem("mp_movements", JSON.stringify(seedMovements));
+        localStorage.setItem("mp_waste", JSON.stringify(seedWaste));
+      }
       const savedRole = sessionStorage.getItem("mp_role") as Role | null;
       if (savedRole && PINS[savedRole]) setRole(savedRole);
     } catch {}
@@ -47,6 +55,7 @@ export default function Home() {
     if (role) {
       localStorage.setItem("mp_items", JSON.stringify(items));
       localStorage.setItem("mp_movements", JSON.stringify(movements));
+      localStorage.setItem("mp_waste", JSON.stringify(waste));
     }
   }, [items, movements, role]);
 
@@ -140,6 +149,7 @@ export default function Home() {
           ["dashboard", "لوحة التحكم"],
           ["movements", "حركة المواد"],
           ["database", "قاعدة المطابقة"],
+          ["waste", "حركة الهدر"],
           ["audit", "سجل التدقيق"],
         ].map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
@@ -181,6 +191,11 @@ export default function Home() {
           <section className="panel"><h2>المطابقة المحاسبية</h2><div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الموقع</th><th>الوحدة</th><th>الابتدائي</th><th>المحسوب</th><th>النهائي</th><th>الفرق</th></tr></thead><tbody>
             {filteredItems.map(i => <tr key={i.code}><td>{i.code}</td><td>{i.name}</td><td>{i.placement}</td><td>{i.unit}</td><td>{i.initial}</td><td>{i.calculated}</td><td>{i.final}</td><td className={i.diff === 0 ? "ok" : "warn"}>{i.diff}</td></tr>)}
           </tbody></table></div></section>
+        )}
+        {tab === "waste" && (
+          <section className="panel"><h2>حركة الهدر ({waste.length})</h2><div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>الكود</th><th>الصنف</th><th>الحالة</th><th>الكمية</th><th>الوحدة</th><th>الوجهة</th></tr></thead><tbody>
+            {waste.map(w => <tr key={w.id}><td>{w.date}</td><td>{w.code}</td><td>{w.name}</td><td>{w.status}</td><td>{w.qty}</td><td>{w.unit}</td><td>{w.dest}</td></tr>)}
+          </tbody></table></div>{waste.length === 0 && <p className="muted">لا توجد سجلات هدر في ملف Excel الحالي.</p>}</section>
         )}
         {tab === "audit" && (
           <section className="panel"><h2>سجل التدقيق</h2><p className="muted">تُحفظ العمليات في سجل المتصفح المحلي. ربط Supabase سيتيح السجل المركزي غير القابل للتعديل.</p><div className="audit">{movements.map(m => <div key={m.id}><span>{m.date}</span><strong>{m.status}</strong><span>{m.code} — {m.qty}</span></div>)}</div></section>
