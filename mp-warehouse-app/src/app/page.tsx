@@ -1,7 +1,7 @@
 "use client";
 
 import { CSSProperties, MouseEvent, ReactNode, useEffect, useMemo, useState } from "react";
-import { BarChart3, Boxes, ClipboardCheck, Package, ShieldCheck, TriangleAlert, Warehouse, Waves } from "lucide-react";
+import { BarChart3, Boxes, ClipboardCheck, Download, FileText, Package, Printer, RotateCcw, ShieldCheck, Trash2, TriangleAlert, Warehouse, Waves } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import seedItems from "./items.json";
 import seedMovements from "./movements.json";
@@ -120,6 +120,8 @@ export default function Home() {
   const [inspectPosition, setInspectPosition] = useState({ x: 18, y: 18 });
   const [selectedCode, setSelectedCode] = useState("");
   const [movementPreview, setMovementPreview] = useState({ code: SEED[0]?.code || "", status: "ENTRE", qty: 0 });
+  const [movementPage, setMovementPage] = useState(1);
+  const [reportFilter, setReportFilter] = useState<"all" | "match" | "diff">("all");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
@@ -221,6 +223,20 @@ export default function Home() {
         : i));
       notify("تم التراجع عن حذف الحركة", "success", movement.doc);
     });
+  }
+
+  function exportReconciliation() {
+    const header = ["الكود", "الصنف", "الموقع", "الوحدة", "الابتدائي", "المحسوب", "النهائي", "الفرق"];
+    const rows = recon.map(i => [i.code, i.name, i.placement, i.unit, i.initial, i.calculated, i.final, i.diff]);
+    const csv = [header, ...rows].map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "MP_Reconciliation.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify("تم تجهيز تقرير المطابقة", "success");
   }
 
   if (!role) {
@@ -337,10 +353,16 @@ export default function Home() {
               </GlassPanel>
             </section>
             <GlassPanel className="panel">
-              <h2>تنبيهات المخزون</h2>
-              <div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الموقع</th><th>الابتدائي</th><th>النهائي</th><th>الحالة</th></tr></thead><tbody>
-                {filteredItems.filter(i => i.final <= 0).map(i => <tr key={i.code}><td>{i.code}</td><td>{i.name}</td><td>{i.placement}</td><td>{i.initial}</td><td>{i.final}</td><td className="warn">تحتاج تموين</td></tr>)}
-              </tbody></table></div>
+              <div className="panel-toolbar"><div><span>تنبيهات النقص</span><h2>المخزون الحرج</h2></div><strong className="toolbar-count">{alertCount}</strong></div>
+              <div className="alert-card-grid">
+                {filteredItems.filter(i => i.final <= 0).map(i => (
+                  <article className="alert-record" key={i.code}>
+                    <div className="alert-icon"><TriangleAlert size={18} /></div>
+                    <div className="alert-copy"><strong>{i.code}</strong><span>{i.name}</span><small>{i.placement || "بدون موقع"}</small></div>
+                    <div className="alert-values"><span>النهائي</span><b>{formatNumber(i.final)}</b></div>
+                  </article>
+                ))}
+              </div>
             </GlassPanel>
           </>
         )}
@@ -362,8 +384,16 @@ export default function Home() {
               </div>
             </GlassPanel>}
             {!canEdit && <GlassPanel className="read-only-banner"><ShieldCheck size={18} /><div><strong>وضع مراقبة فقط</strong><p>لا يمكن التعديل أو الحذف بصلاحية مراقب الجودة.</p></div></GlassPanel>}
-            <GlassPanel className="panel"><h2>سجل الحركات ({movements.length})</h2><div className="table-wrap"><table><thead><tr><th>السند</th><th>التاريخ</th><th>الكود</th><th>الحالة</th><th>الكمية</th><th>الوجهة</th>{canEdit && <th>إجراء</th>}</tr></thead><tbody>
-              {movements.map(m => <tr key={m.id}
+            <GlassPanel className="panel movement-records">
+              <div className="panel-toolbar">
+                <div><span>سجل العمليات</span><h2>حركات المواد ({movements.length})</h2></div>
+                <div className="toolbar-actions">
+                  <button className="soft-action" onClick={() => setMovementPage(1)}><RotateCcw size={15} />إعادة العرض</button>
+                  <button className="soft-action" onClick={() => window.print()}><Printer size={15} />طباعة</button>
+                </div>
+              </div>
+              <div className="record-grid">
+              {movements.slice((movementPage - 1) * 12, movementPage * 12).map(m => <article key={m.id} className="movement-record"
                 onMouseEnter={event => {
                   setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string });
                   setInspectPosition({ x: Math.max(12, event.clientX - 340), y: Math.min(window.innerHeight - 220, event.clientY + 18) });
@@ -373,19 +403,67 @@ export default function Home() {
                   y: Math.max(12, Math.min(window.innerHeight - 220, event.clientY + 18))
                 })}
                 onMouseLeave={() => setInspectItem(null)}
-                onClick={event => { event.stopPropagation(); setSelectedCode(m.code); setInspectPosition({ x: Math.max(12, event.clientX - 340), y: Math.min(window.innerHeight - 220, event.clientY + 18) }); setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string }); }}><td>{m.doc}</td><td>{m.date}</td><td>{m.code}</td><td><span className={m.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{m.status === "ENTRE" ? "ENTREE" : m.status}</span></td><td>{m.qty}</td><td>{m.dest || "-"}</td>{canEdit && <td><button className="danger" onClick={event => { event.stopPropagation(); setInspectItem(null); deleteMovement(m.id); }}>حذف</button></td>}</tr>)}
-            </tbody></table></div></GlassPanel>
+                onClick={event => { event.stopPropagation(); setSelectedCode(m.code); setInspectPosition({ x: Math.max(12, event.clientX - 340), y: Math.min(window.innerHeight - 220, event.clientY + 18) }); setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string }); }}>
+                  <div className="record-top"><strong>{m.doc}</strong><span className={m.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{m.status === "ENTRE" ? "ENTREE" : m.status}</span></div>
+                  <div className="record-main"><div><span>الكود</span><b>{m.code}</b></div><div><span>الكمية</span><b>{formatNumber(m.qty)} {m.unit || ""}</b></div></div>
+                  <div className="record-meta"><span>{m.date}</span><span>{m.dest || "-"}</span></div>
+                  {canEdit && <button className="record-delete" onClick={event => { event.stopPropagation(); setInspectItem(null); deleteMovement(m.id); }}><Trash2 size={15} />حذف</button>}
+                </article>)}
+              </div>
+              <div className="record-pagination">
+                <button disabled={movementPage === 1} onClick={() => setMovementPage(p => Math.max(1, p - 1))}>السابق</button>
+                <span>{movementPage} / {Math.max(1, Math.ceil(movements.length / 12))}</span>
+                <button disabled={movementPage >= Math.ceil(movements.length / 12)} onClick={() => setMovementPage(p => p + 1)}>التالي</button>
+              </div>
+            </GlassPanel>
           </>
         )}
         {tab === "database" && (
-          <GlassPanel className="panel"><h2>المطابقة المحاسبية</h2><div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الموقع</th><th>الوحدة</th><th>الابتدائي</th><th>المحسوب</th><th>النهائي</th><th>الفرق</th></tr></thead><tbody>
-            {filteredItems.map(i => <tr key={i.code}><td>{i.code}</td><td>{i.name}</td><td>{i.placement}</td><td>{i.unit}</td><td>{i.initial}</td><td>{i.calculated}</td><td>{i.final}</td><td className={i.diff === 0 ? "ok" : "warn"}>{i.diff}</td></tr>)}
-          </tbody></table></div></GlassPanel>
+          <>
+            <GlassPanel className="report-shell">
+              <div className="panel-toolbar report-toolbar">
+                <div><span>محرك التقارير</span><h2>المطابقة المحاسبية</h2></div>
+                <div className="toolbar-actions">
+                  <div className="report-filters">
+                    <button className={reportFilter === "all" ? "active" : ""} onClick={() => setReportFilter("all")}>الكل</button>
+                    <button className={reportFilter === "match" ? "active" : ""} onClick={() => setReportFilter("match")}>متطابق</button>
+                    <button className={reportFilter === "diff" ? "active" : ""} onClick={() => setReportFilter("diff")}>فروقات</button>
+                  </div>
+                  <button className="soft-action" onClick={() => window.print()}><Printer size={15} />طباعة</button>
+                  <button className="soft-action export-action" onClick={exportReconciliation}><Download size={15} />تصدير CSV</button>
+                </div>
+              </div>
+              <div className="report-metrics">
+                <GlassCard className="report-metric"><span>الأصناف المضمنة</span><strong>{filteredItems.length}</strong></GlassCard>
+                <GlassCard className="report-metric"><span>مطابق</span><strong className="ok">{recon.filter(i => i.diff === 0).length}</strong></GlassCard>
+                <GlassCard className="report-metric"><span>تحتاج مراجعة</span><strong className="warn">{recon.filter(i => i.diff !== 0).length}</strong></GlassCard>
+              </div>
+              <div className="item-card-grid">
+                {filteredItems
+                  .filter(i => reportFilter === "all" || (reportFilter === "match" ? i.diff === 0 : i.diff !== 0))
+                  .slice(0, 24)
+                  .map(i => (
+                    <article className="item-record" key={i.code} onMouseMove={enableGlassTilt as (event: MouseEvent<HTMLElement>) => void} onMouseLeave={resetGlassTilt as (event: MouseEvent<HTMLElement>) => void}>
+                      <div className="item-record-top"><strong>{i.code}</strong><span className={i.diff === 0 ? "status-match" : "status-diff"}>{i.diff === 0 ? "مطابق" : "فرق"}</span></div>
+                      <h3>{i.name}</h3>
+                      <p>{i.placement || "بدون موقع"}</p>
+                      <div className="item-values">
+                        <div><span>الابتدائي</span><b>{formatNumber(i.initial)}</b></div>
+                        <div><span>المحسوب</span><b>{formatNumber(i.calculated)}</b></div>
+                        <div><span>النهائي</span><b>{formatNumber(i.final)}</b></div>
+                        <div><span>الفرق</span><b className={i.diff === 0 ? "ok" : "warn"}>{formatNumber(i.diff)}</b></div>
+                      </div>
+                    </article>
+                  ))}
+              </div>
+            </GlassPanel>
+          </>
         )}
         {tab === "waste" && (
-          <GlassPanel className="panel"><h2>حركة الهدر ({waste.length})</h2><div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>الكود</th><th>الصنف</th><th>الحالة</th><th>الكمية</th><th>الوحدة</th><th>الوجهة</th></tr></thead><tbody>
-            {waste.map(w => <tr key={w.id}><td>{w.date}</td><td>{w.code}</td><td>{w.name}</td><td>{w.status}</td><td>{w.qty}</td><td>{w.unit}</td><td>{w.dest}</td></tr>)}
-          </tbody></table></div>{waste.length === 0 && <div className="waste-empty inline-empty"><div className="waste-orb"><TriangleAlert size={28} /></div><h3>لا توجد سجلات هدر</h3><p>ملف Excel الحالي لا يحتوي حركات هدر مسجلة.</p>{canEdit ? <button onClick={() => setTab("movements")}>تسجيل حركة مرتبطة</button> : <GlassTooltip label="حساب مراقب الجودة للقراءة فقط"><button disabled>تسجيل حركة مرتبطة</button></GlassTooltip>}</div>}</GlassPanel>
+          <GlassPanel className="panel"><div className="panel-toolbar"><div><span>سجل البيئة والتشغيل</span><h2>حركة الهدر ({waste.length})</h2></div></div>
+            {waste.length > 0 ? <div className="record-grid">{waste.map(w => <article className="movement-record" key={w.id}><div className="record-top"><strong>{w.code}</strong><span className={w.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{w.status}</span></div><div className="record-main"><div><span>الصنف</span><b>{w.name}</b></div><div><span>الكمية</span><b>{formatNumber(w.qty)} {w.unit}</b></div></div><div className="record-meta"><span>{w.date}</span><span>{w.dest}</span></div></article>)}</div>
+            : <div className="waste-empty inline-empty"><div className="waste-orb"><TriangleAlert size={28} /></div><h3>لا توجد سجلات هدر</h3><p>ملف Excel الحالي لا يحتوي حركات هدر مسجلة.</p>{canEdit ? <button onClick={() => setTab("movements")}>تسجيل حركة مرتبطة</button> : <GlassTooltip label="حساب مراقب الجودة للقراءة فقط"><button disabled>تسجيل حركة مرتبطة</button></GlassTooltip>}</div>}
+          </GlassPanel>
         )}
         {tab === "audit" && (
           <GlassPanel className="panel"><h2>سجل التدقيق</h2><p className="muted">تُحفظ العمليات في سجل المتصفح المحلي. ربط Supabase سيتيح السجل المركزي غير القابل للتعديل.</p><div className="audit">{movements.map(m => <div key={m.id}><span>{m.date}</span><strong>{m.status}</strong><span>{m.code} — {m.qty}</span></div>)}</div></GlassPanel>
