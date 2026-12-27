@@ -281,6 +281,10 @@ export default function Home() {
         </div>
         {tab === "dashboard" && (
           <>
+            <div className="workspace-heading">
+              <div><span>مركز القيادة</span><h2>نظرة عامة على المخزون</h2></div>
+              <div className="workspace-status"><i /><span>النظام متصل</span><b>{new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date())}</b></div>
+            </div>
             <section className="kpis">
               {[
                 { label: "إجمالي الأصناف", value: displayedItemCount, icon: <Boxes size={20} />, tone: "cyan" },
