@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MP Warehouse Pro — SPA LED GOLD SK</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-0: #040812;
+      --bg-1: #0a1222;
+      --glass: rgba(11, 19, 36, 0.78);
+      --glass-border: rgba(56, 189, 248, 0.14);
+      --accent-cyan: #0ea5e9;
+      --accent-indigo: #6366f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: var(--bg-0);
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 15%, rgba(99, 102, 241, 0.14), transparent 40%),
+        radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.08), transparent 45%);
+      background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%, 100% 100%;
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), transparent 60%);
+      pointer-events: none;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.38);
+      box-shadow: 0 12px 28px rgba(14, 165, 233, 0.12);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .status-pulse {
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+    .table-scroll { max-height: 540px; overflow: auto; }
+    .table-scroll::-webkit-scrollbar, *::-webkit-scrollbar { width: 7px; height: 7px; }
+    .table-scroll::-webkit-scrollbar-thumb, *::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    th { position: sticky; top: 0; z-index: 10; background: #0b1324; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .glass { background: #fff !important; border: 1px solid #cbd5e1 !important; backdrop-filter: none !important; }
+      .table-scroll { max-height: none !important; overflow: visible !important; }
+      th { position: static !important; background: #f1f5f9 !important; color: #0f172a !important; }
+      @page { size: A4 landscape; margin: 10mm; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 glass border-b border-slate-700/60 no-print">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-sky-500/20">
+          MP
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold text-white">MP Warehouse Pro</h1>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 font-semibold">SPA LED GOLD SK</span>
+          </div>
+          <p class="text-xs text-slate-400">إدارة المواد الأولية والهدر والمطابقة المحاسبية • MP (3) FINAL REPORT</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Global Search -->
+        <input id="global-search" type="search" placeholder="بحث شامل (كود، صنف، وجهة...)"
+          oninput="handleGlobalSearch(this.value)"
+          class="w-48 sm:w-60 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-700 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+
+        <!-- Authenticated session -->
+        <button onclick="openPinModal()" class="px-3 py-1.5 rounded-xl bg-indigo-950/80 border border-indigo-500/40 text-xs sm:text-sm font-semibold text-indigo-200">تغيير الرقم السري</button>
+        <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-rose-950/80 border border-rose-500/40 text-xs sm:text-sm font-semibold text-rose-200">خروج</button>
+
+        <!-- Backup / Restore JSON -->
+        <button onclick="exportJSON()" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-slate-200 transition">نسخة JSON</button>
+        <label class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-slate-200 cursor-pointer transition">
+          استعادة JSON
+          <input type="file" accept="application/json" class="hidden" onchange="importJSON(event)" />
+        </label>
+
+        <!-- CSV Exports -->
+        <button onclick="exportCSV('db')" class="px-3 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-xs font-bold text-white transition">CSV المخزون</button>
+        <button onclick="exportCSV('rm')" class="px-3 py-1.5 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-xs font-bold text-white transition">CSV المواد</button>
+        <button onclick="exportCSV('ws')" class="px-3 py-1.5 rounded-xl bg-amber-600/90 hover:bg-amber-500 text-xs font-bold text-white transition">CSV الهدر</button>
+
+        <!-- Print & Reset -->
+        <button onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-xs font-bold text-white transition">طباعة A4</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 py-5 space-y-5">
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2 no-print" id="tab-nav">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-sky-600 text-white shadow-md shadow-sky-600/25">لوحة التحكم</button>
+      <button data-tab="rm" onclick="switchTab('rm')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold glass text-slate-300 hover:text-white">حركة المواد الأولية</button>
+      <button data-tab="ws" onclick="switchTab('ws')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold glass text-slate-300 hover:text-white">حركة الهدر (Waste)</button>
+      <button data-tab="db" onclick="switchTab('db')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold glass text-slate-300 hover:text-white">قاعدة البيانات والمطابقة</button>
+      <button data-tab="audit" onclick="switchTab('audit')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold glass text-slate-300 hover:text-white">سجل التدقيق (Audit Log)</button>
+    </nav>
+
+    <!-- Role Permission Banner -->
+    <div id="role-banner" class="glass rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 no-print"></div>
+
+    <!-- 1. DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-5">
+      <!-- Industrial Telemetry Bar -->
+      <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 border-r-4 border-r-sky-500">
+        <div class="flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-emerald-400 status-pulse shadow-lg shadow-emerald-400/50"></div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold tracking-wider text-emerald-400 uppercase">SYSTEM ONLINE</span>
+              <span class="text-slate-600">•</span>
+              <span class="text-xs text-slate-300 font-semibold">مركز القيادة والتحكم الصناعي — SPA LED GOLD SK</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">مراقبة فورية لتدفق المواد الأولية، نسب الهدر، والمطابقة التدقيقية</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <div class="bg-slate-950/70 border border-slate-700/80 rounded-xl px-3 py-1.5 flex items-center gap-2">
+            <span class="text-slate-400">صحة المخزون:</span>
+            <div class="w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="health-bar" class="h-full bg-gradient-to-l from-emerald-400 to-sky-500 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <span id="health-pct" class="font-mono font-extrabold text-emerald-400">0%</span>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-700/80 rounded-xl px-3 py-1.5 font-mono text-sky-300 font-bold" id="live-clock">--:--:--</div>
+        </div>
+      </div>
+
+      <div id="kpi-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-sky-300 mb-3">توزيع الحركات حسب الحالة</h2>
+          <div class="h-64"><canvas id="chart-status"></canvas></div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-indigo-300 mb-3">الأصناف حسب الموقع / القسم (Placement)</h2>
+          <div class="h-64"><canvas id="chart-placement"></canvas></div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-amber-300 mb-3">حالة المطابقة التدقيقية (Audit Variance)</h2>
+          <div class="h-64"><canvas id="chart-audit"></canvas></div>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm sm:text-base font-bold text-rose-300">تنبيهات النواقص والرصيد الصفري / السالب</h2>
+          <span id="alert-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold"></span>
+        </div>
+        <div class="table-scroll rounded-xl border border-slate-700/60">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead>
+              <tr class="text-sky-300 border-b border-slate-700">
+                <th class="p-3">الكود</th>
+                <th class="p-3">الصنف</th>
+                <th class="p-3">الموقع</th>
+                <th class="p-3">الوحدة</th>
+                <th class="p-3">الابتدائي</th>
+                <th class="p-3">النهائي</th>
+                <th class="p-3">الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="alert-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. RAW MATERIAL MOVEMENT -->
+    <section id="tab-rm" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-5 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 id="rm-form-title" class="text-base font-extrabold text-sky-300">تسجيل حركة مواد أولية (ENTRE / SORTIE / RETOUR)</h2>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="cancelEditRM()" id="rm-cancel-btn" class="hidden px-3 py-1 rounded-lg bg-slate-700 text-xs font-bold">إلغاء التعديل</button>
+            <button type="button" onclick="openVoucherModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600/85 hover:bg-indigo-500 text-xs font-bold text-white">إصدار سند (Bon de Sortie / Entrée)</button>
+          </div>
+        </div>
+
+        <form id="rm-form" onsubmit="submitRM(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input type="hidden" id="rm-edit-id" />
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">رقم السند (N° Doc)</label>
+            <div class="flex gap-1.5">
+              <input id="rm-doc" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-mono" />
+              <button type="button" onclick="genDocNumber()" class="px-2.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold">توليد</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">التاريخ</label>
+            <input id="rm-date" type="date" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-xs text-slate-400 mb-1">الصنف (CODE / DISIGNATION)</label>
+            <select id="rm-code" required onchange="syncRMUnit()" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الحالة (STATUS)</label>
+            <select id="rm-status" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-bold">
+              <option value="ENTRE">ENTRE (دخول)</option>
+              <option value="SORTIE">SORTIE (خروج)</option>
+              <option value="RETOUR">RETOUR (إرجاع)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الكمية (QUANTETE)</label>
+            <input id="rm-qty" type="number" step="any" min="0.0001" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الوحدة</label>
+            <input id="rm-unit" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-sky-300 font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الوجهة (DESTINATION)</label>
+            <input id="rm-dest" type="text" placeholder="مثال: MG MOL SECONDARY AUTO" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">المورد (SUPPLIER)</label>
+            <input id="rm-supplier" type="text" placeholder="مثال: AURES EMBALLAGES" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ملاحظة (NOTE)</label>
+            <input id="rm-note" type="text" placeholder="تفاصيل إضافية..." class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5 flex items-center justify-between gap-3 pt-1">
+            <p id="rm-stock-hint" class="text-xs text-slate-400"></p>
+            <button id="rm-submit-btn" type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-extrabold text-white shadow-lg shadow-emerald-600/20 transition">
+              حفظ وتحديث الرصيد
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="glass rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3 no-print">
+          <h3 class="text-sm sm:text-base font-bold text-white">سجل حركات المواد الأولية (<span id="rm-count">0</span>)</h3>
+          <div class="flex flex-wrap gap-2">
+            <input id="rm-search" type="search" placeholder="بحث..." oninput="renderRM()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs" />
+            <select id="rm-filter-status" onchange="renderRM()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs">
+              <option value="">كل الحالات</option>
+              <option value="ENTRE">ENTRE</option>
+              <option value="SORTIE">SORTIE</option>
+              <option value="RETOUR">RETOUR</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-scroll rounded-xl border border-slate-700/60">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead>
+              <tr class="text-sky-300 border-b border-slate-700">
+                <th class="p-3">السند</th>
+                <th class="p-3">التاريخ</th>
+                <th class="p-3">الكود</th>
+                <th class="p-3">الصنف</th>
+                <th class="p-3">الحالة</th>
+                <th class="p-3">الكمية</th>
+                <th class="p-3">الوحدة</th>
+                <th class="p-3">الوجهة</th>
+                <th class="p-3">المورد</th>
+                <th class="p-3">ملاحظة</th>
+                <th class="p-3 no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="rm-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. WASTE MOVEMENT -->
+    <section id="tab-ws" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-5 no-print">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h2 id="ws-form-title" class="text-base font-extrabold text-amber-300">تسجيل حركة هدر (WASTE)</h2>
+          <button type="button" id="ws-cancel-btn" onclick="cancelEditWS()" class="hidden px-3 py-1 rounded-lg bg-slate-700 text-xs font-bold">إلغاء التعديل</button>
+        </div>
+        <form id="ws-form" onsubmit="submitWS(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="hidden" id="ws-edit-id" />
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">التاريخ</label>
+            <input id="ws-date" type="date" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-xs text-slate-400 mb-1">الصنف</label>
+            <select id="ws-code" required onchange="syncWSUnit()" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">النوع</label>
+            <select id="ws-status" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-bold">
+              <option value="SORTIE">SORTIE (خروج هدر)</option>
+              <option value="ENTRE">ENTRE (إدخال هدر)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الكمية</label>
+            <input id="ws-qty" type="number" step="any" min="0.0001" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الوحدة</label>
+            <input id="ws-unit" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-amber-300 font-bold" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="block text-xs text-slate-400 mb-1">الوجهة / سبب الهدر</label>
+            <input id="ws-dest" type="text" placeholder="مثال: WASTE / PRODUCTION LINE 2" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-2 flex items-end">
+            <button id="ws-submit-btn" type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-sm font-extrabold text-white transition">إضافة حركة هدر</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="glass rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3 no-print">
+          <h3 class="text-sm sm:text-base font-bold text-white">سجل حركات الهدر (<span id="ws-count">0</span>)</h3>
+          <div class="flex gap-2">
+            <input id="ws-search" type="search" placeholder="بحث..." oninput="renderWS()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs" />
+            <select id="ws-filter-status" onchange="renderWS()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs">
+              <option value="">الكل</option>
+              <option value="SORTIE">SORTIE</option>
+              <option value="ENTRE">ENTRE</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-scroll rounded-xl border border-slate-700/60">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead>
+              <tr class="text-amber-300 border-b border-slate-700">
+                <th class="p-3">التاريخ</th>
+                <th class="p-3">الكود</th>
+                <th class="p-3">الصنف</th>
+                <th class="p-3">النوع</th>
+                <th class="p-3">الكمية</th>
+                <th class="p-3">الوحدة</th>
+                <th class="p-3">الوجهة</th>
+                <th class="p-3 no-print">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="ws-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. DATA BASE & RECONCILIATION -->
+    <section id="tab-db" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-5 no-print">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h2 id="db-form-title" class="text-base font-extrabold text-indigo-300">إدارة أصناف المخزون</h2>
+          <button type="button" id="db-cancel-btn" onclick="cancelEditDB()" class="hidden px-3 py-1 rounded-lg bg-slate-700 text-xs font-bold">إلغاء التعديل</button>
+        </div>
+        <form id="db-form" onsubmit="submitDB(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="hidden" id="db-edit-code" />
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الكود</label>
+            <input id="db-code" type="text" required maxlength="50" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-mono" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-xs text-slate-400 mb-1">اسم الصنف</label>
+            <input id="db-name" type="text" required maxlength="200" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الموقع</label>
+            <input id="db-placement-form" type="text" maxlength="100" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الوحدة</label>
+            <select id="db-unit" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm">
+              <option value="UN">UN</option><option value="KG">KG</option><option value="L">L</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الرصيد الابتدائي</label>
+            <input id="db-initial" type="number" step="any" min="0" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">الرصيد النهائي</label>
+            <input id="db-final" type="number" step="any" required class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm font-mono" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5 flex justify-end">
+            <button id="db-submit-btn" type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-extrabold text-white">حفظ الصنف</button>
+          </div>
+        </form>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
+          <div>
+            <h2 class="text-base font-extrabold text-indigo-300">قاعدة البيانات والمطابقة المحاسبية (Reconciliation)</h2>
+            <p class="text-xs text-slate-400">CALCULATED_FINAL = STOCK_INITIAL + ENTRE + RETOUR - SORTIE • DIFF = STOCK_FINAL - CALCULATED_FINAL</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="db-search" type="search" placeholder="بحث بالكود أو الاسم..." oninput="renderDB()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs" />
+            <select id="db-placement" onchange="renderDB()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs">
+              <option value="">كل المواقع</option>
+            </select>
+            <select id="db-diff-filter" onchange="renderDB()" class="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-xs">
+              <option value="">كل الأصناف</option>
+              <option value="mismatch">فروقات تدقيقية فقط (DIFF ≠ 0)</option>
+              <option value="zero">رصيد صفر أو أقل</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll rounded-xl border border-slate-700/60">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead>
+              <tr class="text-indigo-300 border-b border-slate-700">
+                <th class="p-3">الكود</th>
+                <th class="p-3">الصنف</th>
+                <th class="p-3">الموقع</th>
+                <th class="p-3">الوحدة</th>
+                <th class="p-3">STOCK_INITIAL</th>
+                <th class="p-3 text-emerald-300">ENTRE</th>
+                <th class="p-3 text-sky-300">RETOUR</th>
+                <th class="p-3 text-rose-300">SORTIE</th>
+                <th class="p-3 text-indigo-200">CALCULATED_FINAL</th>
+                <th class="p-3 text-white">STOCK_FINAL</th>
+                <th class="p-3 text-amber-300">DIFF</th>
+                <th class="p-3 no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="db-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. AUDIT LOG -->
+    <section id="tab-audit" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-extrabold text-emerald-300">سجل التدقيق والعمليات (Audit Log)</h2>
+          <span id="audit-count" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300"></span>
+        </div>
+        <div class="table-scroll rounded-xl border border-slate-700/60">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead>
+              <tr class="text-emerald-300 border-b border-slate-700">
+                <th class="p-3">الوقت</th>
+                <th class="p-3">الدور</th>
+                <th class="p-3">الإجراء</th>
+                <th class="p-3">التفاصيل</th>
+                <th class="p-3">قبل (Before)</th>
+                <th class="p-3">بعد (After)</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Printable Voucher Modal (Bon de Sortie / Bon d'Entrée) -->
+  <div id="voucher-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-sky-400/30">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 no-print">
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-extrabold text-white">سند مخزني رسمي (Bon de Sortie / Bon d'Entrée)</h3>
+          <select id="voucher-doc-select" onchange="renderVoucherPreview()" class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono"></select>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="printVoucher()" class="px-3 py-1.5 rounded-xl bg-sky-600 text-xs font-bold text-white">طباعة السند</button>
+          <button onclick="closeVoucherModal()" class="px-3 py-1.5 rounded-xl bg-slate-700 text-xs font-bold text-white">إغلاق</button>
+        </div>
+      </div>
+      <div id="voucher-content" class="bg-white text-slate-900 rounded-xl p-6 text-sm space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 border border-sky-400/60 text-sm font-bold text-white shadow-2xl"></div>
+
+  <!-- Authentication -->
+  <div id="login-modal" class="fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-md p-6 border border-sky-400/30 space-y-5">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-xl font-black">MP</div>
+        <h2 class="text-xl font-extrabold text-white">تسجيل الدخول</h2>
+        <p class="text-xs text-slate-400">MP Warehouse Pro — SPA LED GOLD SK</p>
+      </div>
+      <form id="login-form" onsubmit="login(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">الدور</label>
+          <select id="login-role" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/75 border border-slate-700 text-sm">
+            <option value="أمين المخزن">أمين المخزن</option>
+            <option value="Chief Technical Coordinator">Chief Technical Coordinator</option>
+            <option value="PLANNING">PLANNING</option>
+            <option value="مراقب الجودة">مراقب الجودة</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">الرقم السري</label>
+          <input id="login-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950/75 border border-slate-700 text-sm text-center font-mono tracking-[0.35em]" />
+        </div>
+        <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-extrabold text-white">دخول</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="pin-modal" class="fixed inset-0 z-[65] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-md p-6 border border-indigo-400/30 space-y-4">
+      <h3 class="text-base font-extrabold text-white">تغيير الرقم السري</h3>
+      <form id="pin-form" onsubmit="changePin(event)" class="space-y-3">
+        <input id="old-pin" type="password" inputmode="numeric" maxlength="12" required placeholder="الرقم السري الحالي" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm text-center" />
+        <input id="new-pin" type="password" inputmode="numeric" maxlength="12" required minlength="4" placeholder="الرقم السري الجديد" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm text-center" />
+        <input id="confirm-pin" type="password" inputmode="numeric" maxlength="12" required minlength="4" placeholder="تأكيد الرقم السري" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-700 text-sm text-center" />
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-indigo-600 text-sm font-bold text-white">حفظ</button>
+          <button type="button" onclick="closePinModal()" class="flex-1 px-4 py-2 rounded-xl bg-slate-700 text-sm font-bold text-white">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Seeded dataset aligned with MP (3) FINAL REPORT.xlsx (SPA LED GOLD SK)
+    const SEED_DB = [
+      { code: "AL004", name: "BAGS ADA SPECIAL", initial: 322904, final: 322714, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL005", name: "BAGS FR MINT", initial: 425972, final: 425972, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL006", name: "BAGS FR TWO APPLE", initial: 196241, final: 196241, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL047", name: "STIKER ADA LEMON 1KG", initial: 4380, final: 4380, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL048", name: "STIKER ADA TWO APPLE 1KG", initial: 10100, final: 10100, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL049", name: "STIKER FR TWO APPLE 1KG", initial: 8116, final: 8116, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL050", name: "STIKER ADA MI AMOR 1KG", initial: 10440, final: 10440, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL051", name: "STIKER ADA LOVE-68- 1KG", initial: 8183, final: 8183, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL052", name: "STIKER ADA SHIEKH DOLLARS 1KG", initial: 9950, final: 9760, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL053", name: "STIKER FR MINT 1KG", initial: 5589, final: 5589, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL054", name: "STIKER ADA MINT 1KG", initial: 9300, final: 9300, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL057", name: "BLACK BOX 1KG", initial: 13105, final: 12893, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL069", name: "MASTER CASE FR MINT 1kG", initial: 977, final: 977, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL070", name: "MASTER CASE ADA LEMON 1kG", initial: 350, final: 350, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL071", name: "MASTER CASE ADA LOVE-68- 1kG", initial: 629, final: 629, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL067", name: "MASTER CASE FR TWO APPLE", initial: 0, final: 760, unit: "UN", placement: "MG MOL SECONDARY AUTO", coulisage: "", note: "تمت استكماله من حركة RM-1" },
+      { code: "AL110", name: "ALGINATE DE SODIOUM E401", initial: 0, final: 24.5, unit: "KG", placement: "MG SNUSE", coulisage: "", note: "تمت استكماله من حركة RM-2" },
+      { code: "AL073", name: "MASTER CASE FR TWO APPLE 1kG", initial: 175, final: 175, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AL107", name: "BLACK BOX LEAD 1KG", initial: 12812, final: 12592, unit: "UN", placement: "MG SECONDARY MAN", coulisage: "", note: "" },
+      { code: "AE001", name: "PINEAPPLE LIME FLAVOUR[10220137]", initial: 18, final: 39.64, unit: "L", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE002", name: "LEMON GRASS FLAVOUR[10220138]", initial: 25, final: 17.6, unit: "L", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE003", name: "RASPBERRY FLAVOUR[10220134]", initial: 25, final: 25, unit: "L", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE004", name: "APPLE FLAVOUR[10220102]", initial: 369.81, final: 669.81, unit: "L", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE005", name: "TROPICAL MIX FLAVOUR[10221126]", initial: 550, final: 550, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE006", name: "EXOTIC FRUITS FLAVOUR[10223101]", initial: 25, final: 0, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE007", name: "FRUITS MIX FLAVOUR[10223111]", initial: 10.3, final: 6.4, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE008", name: "COCONUT FLAVOUR[10220169]", initial: 25, final: 25, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE009", name: "SUGAR CAN FLAVOUR[10220153]", initial: 23, final: 20.56, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AL055", name: "SNUSE WHITE BOX", initial: 109386, final: 109386, unit: "UN", placement: "MG SNUSE", coulisage: "", note: "" },
+      { code: "AL118", name: "SNUSE WHITE LEAD", initial: 114185, final: 114185, unit: "UN", placement: "MG SNUSE", coulisage: "", note: "" },
+      { code: "AL108", name: "SNUSE WHITE COVER LEAD", initial: 119382, final: 119382, unit: "UN", placement: "MG SNUSE", coulisage: "", note: "" },
+      { code: "AL059", name: "CELLOPHANE SNUSE 270", initial: 7.218, final: 7.218, unit: "KG", placement: "MG SNUSE", coulisage: "", note: "" },
+      { code: "AE010", name: "MINT FLAVOUR[10220110]", initial: 0, final: 1814.8, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE011", name: "LEMON FLAVOUR[10220103]", initial: 3, final: 195.3, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE012", name: "GRAPE FLAVOUR[10220147]", initial: 22.56, final: 116.72, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AL068", name: "SUCRE", initial: 7800, final: 5725, unit: "KG", placement: "MG PRIMARY", coulisage: "", note: "" },
+      { code: "AE014", name: "ALLURA RED (E129)", initial: 95.8, final: 92.8, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE015", name: "APPLE FLAVOUR[10220132]", initial: 368.6, final: 868.6, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE016", name: "DOUBLE APPEL FLAVOUR[10220143]", initial: 0, final: 0, unit: "KG", placement: "MG MOL FL", coulisage: "", note: "" },
+      { code: "AE030", name: "TABACCO (LTC 1L )", initial: 20800, final: 20000, unit: "KG", placement: "MG TOBACO", coulisage: "", note: "" },
+      { code: "AE032", name: "MOUTHPIECE GREEN", initial: 3912, final: 3912, unit: "UN", placement: "MG E CIGARETTE", coulisage: "", note: "" },
+      { code: "AL003", name: "FLOW PACK ADA SPECIAL", initial: 3898.53, final: 3885.09, unit: "KG", placement: "MG MOL SECONDARY AUTO", coulisage: "", note: "" },
+      { code: "AL056", name: "BLACK BOX SHEMMA", initial: 4414, final: 260830, unit: "UN", placement: "MG TABAC SHEMMA", coulisage: "", note: "" },
+      { code: "AL112", name: "BLACK LEAD SHEMMA", initial: 0, final: 285753, unit: "UN", placement: "MG TABAC SHEMMA", coulisage: "", note: "" },
+      { code: "AL116", name: "E LQUID TRANSPARENTE BOTTEL 1L", initial: 0, final: 2242, unit: "UN", placement: "E LQUID", coulisage: "", note: "" },
+      { code: "AE057", name: "GLYCOL USP( PROPYLÈNE GLYCOL USP)", initial: 16371.2, final: 14974.049, unit: "KG", placement: "MG PRIMARY", coulisage: "", note: "" },
+      { code: "AE058", name: "GLYCERIN", initial: 20000, final: 17350, unit: "KG", placement: "MG PRIMARY", coulisage: "", note: "" },
+      { code: "AE077", name: "NICOTINE PURE EP E-LQUID", initial: 218, final: 209.588, unit: "L", placement: "MG NICOTINE", coulisage: "", note: "" },
+      { code: "AL121", name: "TABAC CHIKI POUDRE STANDRED", initial: 0, final: 0, unit: "KG", placement: "MG TABAC SHEMMA", coulisage: "", note: "" },
+      { code: "AL138", name: "OUTER BOX ADA MINT GUM", initial: 0, final: 0, unit: "UN", placement: "MG MOL SECONDARY AUTO", coulisage: "", note: "" },
+      { code: "AL139", name: "OUTER BOX ADA AMOR MIO", initial: 0, final: 0, unit: "UN", placement: "MG MOL SECONDARY AUTO", coulisage: "", note: "" },
+      { code: "AL140", name: "OUTER BOX ADA LADY KILLER", initial: 0, final: 0, unit: "UN", placement: "MG MOL SECONDARY AUTO", coulisage: "", note: "" }
+    ];
+
+    const SEED_RM = [
+      { id: "RM-1", doc: "DOC-1001", date: "2026-11-08", code: "AL067", name: "MASTER CASE FR TWO APPLE", status: "ENTRE", qty: 760, unit: "UN", dest: "MG MOL SECONDARY AUTO", supplier: "ISOPEP", note: "" },
+      { id: "RM-2", doc: "DOC-1002", date: "2026-11-15", code: "AL110", name: "ALGINATE DE SODIOUM E401", status: "RETOUR", qty: 24.5, unit: "KG", dest: "MG SNUSE", supplier: "", note: "" },
+      { id: "RM-3", doc: "DOC-1003", date: "2026-11-19", code: "AL057", name: "BLACK BOX 1KG", status: "SORTIE", qty: 5, unit: "UN", dest: "MG SECONDARY MAN", supplier: "", note: "" },
+      { id: "RM-4", doc: "DOC-1004", date: "2026-12-07", code: "AE057", name: "GLYCOL USP( PROPYLÈNE GLYCOL USP)", status: "SORTIE", qty: 5, unit: "KG", dest: "MG PRIMARY", supplier: "", note: "" },
+      { id: "RM-5", doc: "DOC-1005", date: "2026-12-14", code: "AL056", name: "BLACK BOX SHEMMA", status: "ENTRE", qty: 178039, unit: "UN", dest: "MG TABAC SHEMMA", supplier: "", note: "REVIVED WITH OUT PROPERE PAPER" },
+      { id: "RM-6", doc: "DOC-1006", date: "2026-12-20", code: "AL003", name: "FLOW PACK ADA SPECIAL", status: "SORTIE", qty: 5.72, unit: "KG", dest: "MG MOL SECONDARY AUTO", supplier: "", note: "" },
+      { id: "RM-7", doc: "DOC-1007", date: "2026-12-22", code: "AE058", name: "GLYCERIN", status: "SORTIE", qty: 250, unit: "KG", dest: "MG PRIMARY", supplier: "", note: "E-LQUID PREPARATION" },
+      { id: "RM-8", doc: "DOC-1008", date: "2026-12-24", code: "AE077", name: "NICOTINE PURE EP E-LQUID", status: "SORTIE", qty: 3, unit: "L", dest: "MG NICOTINE", supplier: "", note: "" }
+    ];
+
+    const SEED_WS = [
+      { id: "WS-1", date: "2026-12-20", code: "AL003", name: "FLOW PACK ADA SPECIAL", status: "SORTIE", qty: 1.4, unit: "KG", dest: "WASTE / PRODUCTION" },
+      { id: "WS-2", date: "2026-12-24", code: "AE057", name: "GLYCOL USP( PROPYLÈNE GLYCOL USP)", status: "SORTIE", qty: 2.25, unit: "KG", dest: "WASTE / PRIMARY" }
+    ];
+
+    const STORAGE_KEY = "mp_warehouse_pro_v1";
+    const ROLE_PERMS = {
+      "أمين المخزن": { canMove: true, canEditDelete: true, canReconcile: true, desc: "صلاحيات كاملة: تسجيل الدخول/الخروج/الإرجاع، التعديل والحذف، المطابقة، والتصدير." },
+      "Chief Technical Coordinator": { canMove: true, canEditDelete: true, canReconcile: true, desc: "صلاحيات إشرافية وفنية كاملة تشمل المطابقة واعتماد السندات." },
+      "PLANNING": { canMove: true, canEditDelete: true, canReconcile: true, desc: "صلاحيات التخطيط الكاملة تشمل المخزون والحركات والتصدير والمطابقة." },
+      "مراقب الجودة": { canMove: false, canEditDelete: false, canReconcile: false, desc: "وضع المراقبة والتدقيق: استعراض الفروقات وسجل التدقيق والتصدير والطباعة فقط." }
+    };
+    const DEFAULT_PINS = {
+      "أمين المخزن": "1101",
+      "Chief Technical Coordinator": "2202",
+      "PLANNING": "4404",
+      "مراقب الجودة": "3303"
+    };
+    let authenticatedRole = null;
+
+    let state = loadState();
+    let charts = {};
+
+    function validateStateShape(value) {
+      if (!value || typeof value !== "object") return false;
+      if (!Array.isArray(value.db) || !Array.isArray(value.rm) || !Array.isArray(value.ws) || !Array.isArray(value.audit)) return false;
+      const validDb = value.db.every(i => i && typeof i.code === "string" && typeof i.name === "string" &&
+        Number.isFinite(Number(i.initial)) && Number.isFinite(Number(i.final)));
+      const validRm = value.rm.every(m => m && typeof m.code === "string" && ["ENTRE", "SORTIE", "RETOUR"].includes(m.status) &&
+        Number.isFinite(Number(m.qty)) && Number(m.qty) > 0);
+      const validWs = value.ws.every(w => w && typeof w.code === "string" && ["ENTRE", "SORTIE"].includes(w.status) &&
+        Number.isFinite(Number(w.qty)) && Number(w.qty) > 0);
+      return validDb && validRm && validWs;
+    }
+
+    function openWarehouseDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("MP_Warehouse_Pro", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("state");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function mirrorStateToIndexedDB() {
+      try {
+        const db = await openWarehouseDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("state", "readwrite");
+          tx.objectStore("state").put(structuredClone(state), "current");
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (validateStateShape(parsed)) {
+            for (const i of parsed.db) {
+              i.initial = Number(i.initial);
+              i.final = Number(i.final);
+            }
+            for (const seed of SEED_DB) {
+              if (!parsed.db.some(i => i.code === seed.code)) parsed.db.push(structuredClone(seed));
+            }
+            return parsed;
+          }
+        }
+      } catch (_) {}
+      return {
+        role: "أمين المخزن",
+        db: structuredClone(SEED_DB),
+        rm: structuredClone(SEED_RM),
+        ws: structuredClone(SEED_WS),
+        audit: [{
+          ts: new Date().toISOString().replace("T", " ").slice(0, 19),
+          role: "النظام",
+          action: "INIT",
+          detail: "تحميل قاعدة بيانات SPA LED GOLD SK الأولية",
+          before: "-",
+          after: `${SEED_DB.length} صنف`
+        }]
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        mirrorStateToIndexedDB();
+      } catch (_) {
+        showToast("تعذر الحفظ المحلي؛ نقص مساحة التخزين أو تعذر الوصول إليه", "error");
+      }
+    }
+
+    function logAudit(action, detail, before = "-", after = "-") {
+      state.audit.unshift({
+        ts: new Date().toISOString().replace("T", " ").slice(0, 19),
+        role: state.role,
+        action,
+        detail,
+        before: String(before),
+        after: String(after)
+      });
+    }
+
+    function showToast(msg, tone = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = `fixed bottom-5 left-5 z-50 px-4 py-3 rounded-xl border text-sm font-bold text-white shadow-2xl ${
+        tone === "error" ? "bg-rose-950 border-rose-500" : tone === "success" ? "bg-emerald-950 border-emerald-500" : "bg-slate-900 border-sky-400/60"
+      }`;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function getPerm() {
+      return ROLE_PERMS[state.role] || ROLE_PERMS["مراقب الجودة"];
+    }
+
+    function changeRole(role) {
+      const prev = state.role;
+      state.role = role;
+      logAudit("ROLE_SWITCH", "تبديل الدور الوظيفي", prev, role);
+      saveState();
+      applyRoleUI();
+      showToast(`تم التبديل إلى دور: ${role}`);
+    }
+
+    function applyRoleUI() {
+      const perm = getPerm();
+      document.getElementById("role-banner").innerHTML = `
+        <span>الدور النشط: <strong class="text-sky-300">${escapeHtml(state.role)}</strong> — ${escapeHtml(perm.desc)}</span>
+        <span class="text-slate-400">حفظ تلقائي: localStorage</span>
+      `;
+      ["rm-submit-btn", "ws-form"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === "rm-submit-btn") el.disabled = !perm.canMove;
+        el.classList.toggle("opacity-50", !perm.canMove);
+        el.classList.toggle("pointer-events-none", !perm.canMove);
+      });
+      ["ws-submit-btn", "db-submit-btn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = !perm.canMove;
+      });
+      applyVisibleSections();
+    }
+
+    async function pinHash(pin) {
+      if (window.crypto?.subtle) {
+        const bytes = new TextEncoder().encode("MP-WAREHOUSE:" + pin);
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+      }
+      let hash = 2166136261;
+      for (const char of "MP-WAREHOUSE:" + pin) {
+        hash ^= char.charCodeAt(0);
+        hash = Math.imul(hash, 16777619);
+      }
+      return (hash >>> 0).toString(16);
+    }
+
+    async function getStoredPin(role) {
+      const stored = localStorage.getItem("mp_pin_" + role);
+      return stored || await pinHash(DEFAULT_PINS[role]);
+    }
+
+    async function login(e) {
+      e.preventDefault();
+      const role = document.getElementById("login-role").value;
+      const pin = document.getElementById("login-pin").value.trim();
+      if (!DEFAULT_PINS[role]) return showToast("دور غير صالح", "error");
+      const suppliedHash = await pinHash(pin);
+      const storedHash = await getStoredPin(role);
+      if (suppliedHash !== storedHash) {
+        document.getElementById("login-pin").value = "";
+        return showToast("الرقم السري غير صحيح", "error");
+      }
+      authenticatedRole = role;
+      state.role = role;
+      saveState();
+      document.getElementById("login-modal").classList.add("hidden");
+      applyRoleUI();
+      logAudit("LOGIN", "تسجيل دخول ناجح");
+      saveState();
+      showToast(`مرحباً — دور ${role}`, "success");
+    }
+
+    function logout() {
+      authenticatedRole = null;
+      document.getElementById("login-pin").value = "";
+      document.getElementById("login-modal").classList.remove("hidden");
+      showToast("تم تسجيل الخروج", "info");
+    }
+
+    function openPinModal() {
+      document.getElementById("pin-modal").classList.remove("hidden");
+      document.getElementById("old-pin").focus();
+    }
+
+    function closePinModal() {
+      document.getElementById("pin-modal").classList.add("hidden");
+      document.getElementById("pin-form").reset();
+    }
+
+    async function changePin(e) {
+      e.preventDefault();
+      const oldPin = document.getElementById("old-pin").value.trim();
+      const newPin = document.getElementById("new-pin").value.trim();
+      const confirmPin = document.getElementById("confirm-pin").value.trim();
+      if (newPin !== confirmPin) return showToast("الرقم السري الجديد غير متطابق", "error");
+      if (!/^\d{4,12}$/.test(newPin)) return showToast("استخدم 4 إلى 12 رقماً فقط", "error");
+      const role = authenticatedRole || state.role;
+      if ((await pinHash(oldPin)) !== await getStoredPin(role)) {
+        return showToast("الرقم السري الحالي غير صحيح", "error");
+      }
+      localStorage.setItem("mp_pin_" + role, await pinHash(newPin));
+      logAudit("PIN_CHANGE", "تغيير الرقم السري للدور");
+      saveState();
+      closePinModal();
+      showToast("تم تغيير الرقم السري بنجاح", "success");
+    }
+
+    function applyVisibleSections() {
+      if (!authenticatedRole) return;
+      const perm = getPerm();
+      const canManage = perm.canMove;
+      document.querySelectorAll("[data-tab='rm']").forEach(el => el.classList.toggle("hidden", !perm.canMove && !perm.canReconcile));
+      document.querySelectorAll("[data-tab='ws']").forEach(el => el.classList.toggle("hidden", !perm.canMove && !perm.canReconcile));
+      document.querySelectorAll("[data-tab='db']").forEach(el => el.classList.toggle("hidden", false));
+      document.querySelectorAll("[data-tab='audit']").forEach(el => el.classList.toggle("hidden", false));
+      document.querySelectorAll("#rm-form, #ws-form").forEach(el => el.classList.toggle("hidden", !canManage));
+      document.getElementById("db-form")?.classList.toggle("hidden", !canManage);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-4 py-2 rounded-xl text-sm font-bold transition ${
+          active ? "bg-sky-600 text-white shadow-md shadow-sky-600/25" : "glass text-slate-300 hover:text-white"
+        }`;
+      });
+      ["dashboard", "rm", "ws", "db", "audit"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== tab);
+      });
+      if (tab === "dashboard") renderCharts();
+    }
+
+    function handleGlobalSearch(q) {
+      document.getElementById("db-search").value = q;
+      document.getElementById("rm-search").value = q;
+      document.getElementById("ws-search").value = q;
+      renderDB();
+      renderRM();
+      renderWS();
+    }
+
+    function computeReconciliation() {
+      const totals = {};
+      for (const m of state.rm) {
+        if (!totals[m.code]) totals[m.code] = { entre: 0, retour: 0, sortie: 0 };
+        const q = Number(m.qty) || 0;
+        if (m.status === "ENTRE") totals[m.code].entre += q;
+        else if (m.status === "RETOUR") totals[m.code].retour += q;
+        else if (m.status === "SORTIE") totals[m.code].sortie += q;
+      }
+      return state.db.map(item => {
+        const t = totals[item.code] || { entre: 0, retour: 0, sortie: 0 };
+        const calcFinal = +(item.initial + t.entre + t.retour - t.sortie).toFixed(4);
+        const diff = +(item.final - calcFinal).toFixed(4);
+        return { ...item, entre: +t.entre.toFixed(4), retour: +t.retour.toFixed(4), sortie: +t.sortie.toFixed(4), calcFinal, diff };
+      });
+    }
+
+    function populateSelects() {
+      const opts = state.db.map(i => `<option value="${escapeHtml(i.code)}">${escapeHtml(i.code)} — ${escapeHtml(i.name)} (${i.final})</option>`).join("");
+      document.getElementById("rm-code").innerHTML = opts;
+      document.getElementById("ws-code").innerHTML = opts;
+      syncRMUnit();
+      syncWSUnit();
+
+      const placements = [...new Set(state.db.map(i => i.placement).filter(Boolean))].sort();
+      const sel = document.getElementById("db-placement");
+      const current = sel.value;
+      sel.innerHTML = `<option value="">كل المواقع (${placements.length})</option>` + placements.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      sel.value = current;
+    }
+
+    function syncRMUnit() {
+      const item = state.db.find(i => i.code === document.getElementById("rm-code").value);
+      document.getElementById("rm-unit").value = item ? item.unit : "UN";
+      document.getElementById("rm-stock-hint").textContent = item ? `الموقع: ${item.placement} • الرصيد الحالي: ${item.final} ${item.unit}` : "";
+    }
+
+    function syncWSUnit() {
+      const item = state.db.find(i => i.code === document.getElementById("ws-code").value);
+      document.getElementById("ws-unit").value = item ? item.unit : "UN";
+    }
+
+    function genDocNumber() {
+      const nums = state.rm.map(m => Number(String(m.doc).match(/(\d+)$/)?.[1])).filter(Number.isFinite);
+      const seq = (nums.length ? Math.max(1000, ...nums) : 1000) + 1;
+      document.getElementById("rm-doc").value = `DOC-${seq}`;
+    }
+
+    function applyMovementDelta(code, status, qty, sign = 1) {
+      const item = state.db.find(i => i.code === code);
+      if (!item) return;
+      const delta = (status === "SORTIE" ? -qty : qty) * sign;
+      item.final = +(item.final + delta).toFixed(4);
+    }
+
+    function submitRM(e) {
+      e.preventDefault();
+      if (!getPerm().canMove) return showToast("لا تملك صلاحية تسجيل الحركات", "error");
+
+      const editId = document.getElementById("rm-edit-id").value;
+      const doc = document.getElementById("rm-doc").value.trim() || `DOC-${Date.now().toString().slice(-4)}`;
+      const date = document.getElementById("rm-date").value;
+      const code = document.getElementById("rm-code").value;
+      const status = document.getElementById("rm-status").value;
+      const qty = parseFloat(document.getElementById("rm-qty").value);
+      const dest = document.getElementById("rm-dest").value.trim();
+      const supplier = document.getElementById("rm-supplier").value.trim();
+      const note = document.getElementById("rm-note").value.trim();
+      const item = state.db.find(i => i.code === code);
+      if (!item || isNaN(qty) || qty <= 0) return;
+      if (!editId && state.rm.some(m => m.doc === doc)) {
+        return showToast("رقم السند مكرر؛ قم بتوليد رقم جديد", "error");
+      }
+
+      if (editId) {
+        if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية التعديل", "error");
+        const idx = state.rm.findIndex(m => m.id === editId);
+        if (idx === -1) return;
+        const old = state.rm[idx];
+        applyMovementDelta(old.code, old.status, old.qty, -1);
+        if (status === "SORTIE" && item.final < qty) {
+          applyMovementDelta(old.code, old.status, old.qty, 1);
+          return showToast(`الرصيد (${item.final}) أقل من الكمية (${qty})`, "error");
+        }
+        applyMovementDelta(code, status, qty, 1);
+        state.rm[idx] = { id: editId, doc, date, code, name: item.name, status, qty, unit: item.unit, dest, supplier, note };
+        logAudit("RM_EDIT", `${doc} • ${code}`, `${old.status} ${old.qty}`, `${status} ${qty}`);
+        cancelEditRM();
+        showToast("تم تعديل الحركة وتحديث الرصيد", "success");
+      } else {
+        if (status === "SORTIE" && item.final < qty) {
+          return showToast(`الرصيد الحالي (${item.final}) أقل من الكمية (${qty})`, "error");
+        }
+        const beforeStock = item.final;
+        applyMovementDelta(code, status, qty, 1);
+        state.rm.unshift({ id: "RM-" + Date.now(), doc, date, code, name: item.name, status, qty, unit: item.unit, dest, supplier, note });
+        logAudit("RM_CREATE", `${doc} • ${code} (${status})`, `stock=${beforeStock}`, `stock=${item.final}, qty=${qty}`);
+        showToast("تم تسجيل الحركة وتحديث المخزون", "success");
+      }
+
+      saveState();
+      populateSelects();
+      renderAll();
+      document.getElementById("rm-qty").value = "";
+      document.getElementById("rm-note").value = "";
+      genDocNumber();
+    }
+
+    function editRM(id) {
+      if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية التعديل", "error");
+      const m = state.rm.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById("rm-edit-id").value = m.id;
+      document.getElementById("rm-doc").value = m.doc;
+      document.getElementById("rm-date").value = m.date;
+      document.getElementById("rm-code").value = m.code;
+      syncRMUnit();
+      document.getElementById("rm-status").value = m.status;
+      document.getElementById("rm-qty").value = m.qty;
+      document.getElementById("rm-dest").value = m.dest || "";
+      document.getElementById("rm-supplier").value = m.supplier || "";
+      document.getElementById("rm-note").value = m.note || "";
+      document.getElementById("rm-form-title").textContent = `تعديل الحركة: ${m.doc}`;
+      document.getElementById("rm-submit-btn").textContent = "تحديث الحركة";
+      document.getElementById("rm-cancel-btn").classList.remove("hidden");
+      switchTab("rm");
+    }
+
+    function cancelEditRM() {
+      document.getElementById("rm-edit-id").value = "";
+      document.getElementById("rm-form-title").textContent = "تسجيل حركة مواد أولية (ENTRE / SORTIE / RETOUR)";
+      document.getElementById("rm-submit-btn").textContent = "حفظ وتحديث الرصيد";
+      document.getElementById("rm-cancel-btn").classList.add("hidden");
+      document.getElementById("rm-qty").value = "";
+      genDocNumber();
+    }
+
+    function deleteRM(id) {
+      if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية الحذف", "error");
+      const idx = state.rm.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const m = state.rm[idx];
+      if (!confirm(`تأكيد حذف حركة السند ${m.doc} وعكس أثرها؟`)) return;
+      const item = state.db.find(i => i.code === m.code);
+      const beforeStock = item ? item.final : 0;
+      applyMovementDelta(m.code, m.status, m.qty, -1);
+      state.rm.splice(idx, 1);
+      logAudit("RM_DELETE", `${m.doc} • ${m.code} (${m.status} ${m.qty})`, `stock=${beforeStock}`, `stock=${item ? item.final : 0}`);
+      saveState();
+      populateSelects();
+      renderAll();
+      showToast("تم حذف الحركة وعكس أثرها على المخزون", "success");
+    }
+
+    function editWS(id) {
+      if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية التعديل", "error");
+      const w = state.ws.find(x => x.id === id);
+      if (!w) return;
+      document.getElementById("ws-edit-id").value = w.id;
+      document.getElementById("ws-date").value = w.date;
+      document.getElementById("ws-code").value = w.code;
+      syncWSUnit();
+      document.getElementById("ws-status").value = w.status;
+      document.getElementById("ws-qty").value = w.qty;
+      document.getElementById("ws-dest").value = w.dest || "";
+      document.getElementById("ws-form-title").textContent = "تعديل حركة هدر";
+      document.getElementById("ws-submit-btn").textContent = "تحديث حركة الهدر";
+      document.getElementById("ws-cancel-btn").classList.remove("hidden");
+      switchTab("ws");
+    }
+
+    function cancelEditWS() {
+      document.getElementById("ws-edit-id").value = "";
+      document.getElementById("ws-form-title").textContent = "تسجيل حركة هدر (WASTE)";
+      document.getElementById("ws-submit-btn").textContent = "إضافة حركة هدر";
+      document.getElementById("ws-cancel-btn").classList.add("hidden");
+      document.getElementById("ws-qty").value = "";
+    }
+
+    function submitDB(e) {
+      e.preventDefault();
+      if (!getPerm().canMove) return showToast("لا تملك صلاحية إدارة الأصناف", "error");
+      const editCode = document.getElementById("db-edit-code").value;
+      const code = document.getElementById("db-code").value.trim().toUpperCase();
+      const name = document.getElementById("db-name").value.trim();
+      const placement = document.getElementById("db-placement-form").value.trim();
+      const unit = document.getElementById("db-unit").value;
+      const initial = Number(document.getElementById("db-initial").value);
+      const final = Number(document.getElementById("db-final").value);
+      if (!code || !name || !Number.isFinite(initial) || initial < 0 || !Number.isFinite(final)) {
+        return showToast("بيانات الصنف غير صحيحة", "error");
+      }
+      if (state.db.some(i => i.code === code && i.code !== editCode)) {
+        return showToast("كود الصنف موجود مسبقاً", "error");
+      }
+      if (editCode) {
+        const idx = state.db.findIndex(i => i.code === editCode);
+        if (idx === -1) return;
+        const old = state.db[idx];
+        state.db[idx] = { ...old, code, name, placement, unit, initial, final };
+        for (const m of state.rm) if (m.code === editCode) { m.code = code; m.name = name; m.unit = unit; }
+        for (const w of state.ws) if (w.code === editCode) { w.code = code; w.name = name; w.unit = unit; }
+        logAudit("DB_EDIT", `${editCode} -> ${code}`, old.name, name);
+        cancelEditDB();
+        showToast("تم تعديل الصنف", "success");
+      } else {
+        state.db.push({ code, name, initial, final, unit, placement, coulisage: "", note: "" });
+        logAudit("DB_CREATE", `${code} • ${name}`, "-", `initial=${initial}, final=${final}`);
+        document.getElementById("db-form").reset();
+        showToast("تمت إضافة الصنف", "success");
+      }
+      saveState();
+      populateSelects();
+      renderAll();
+    }
+
+    function editDB(code) {
+      if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية التعديل", "error");
+      const i = state.db.find(x => x.code === code);
+      if (!i) return;
+      document.getElementById("db-edit-code").value = i.code;
+      document.getElementById("db-code").value = i.code;
+      document.getElementById("db-name").value = i.name;
+      document.getElementById("db-placement-form").value = i.placement || "";
+      document.getElementById("db-unit").value = i.unit || "UN";
+      document.getElementById("db-initial").value = i.initial;
+      document.getElementById("db-final").value = i.final;
+      document.getElementById("db-form-title").textContent = `تعديل الصنف: ${i.code}`;
+      document.getElementById("db-submit-btn").textContent = "تحديث الصنف";
+      document.getElementById("db-cancel-btn").classList.remove("hidden");
+      switchTab("db");
+    }
+
+    function cancelEditDB() {
+      document.getElementById("db-edit-code").value = "";
+      document.getElementById("db-form").reset();
+      document.getElementById("db-form-title").textContent = "إدارة أصناف المخزون";
+      document.getElementById("db-submit-btn").textContent = "حفظ الصنف";
+      document.getElementById("db-cancel-btn").classList.add("hidden");
+    }
+
+    function deleteDB(code) {
+      if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية الحذف", "error");
+      if (state.rm.some(m => m.code === code) || state.ws.some(w => w.code === code)) {
+        return showToast("لا يمكن حذف صنف مرتبط بحركات مخزنية", "error");
+      }
+      if (!confirm(`تأكيد حذف الصنف ${code}؟`)) return;
+      const idx = state.db.findIndex(i => i.code === code);
+      if (idx === -1) return;
+      const old = state.db[idx];
+      state.db.splice(idx, 1);
+      logAudit("DB_DELETE", `${code} • ${old.name}`, old.name, "deleted");
+      saveState();
+      populateSelects();
+      renderAll();
+      showToast("تم حذف الصنف", "success");
+    }
+
+    function submitWS(e) {
+      e.preventDefault();
+      if (!getPerm().canMove) return showToast("لا تملك صلاحية تسجيل الهدر", "error");
+      const editId = document.getElementById("ws-edit-id").value;
+      const date = document.getElementById("ws-date").value;
+      const code = document.getElementById("ws-code").value;
+      const status = document.getElementById("ws-status").value;
+      const qty = parseFloat(document.getElementById("ws-qty").value);
+      const dest = document.getElementById("ws-dest").value.trim() || "WASTE";
+      const item = state.db.find(i => i.code === code);
+      if (!item || isNaN(qty) || qty <= 0) return;
+      if (editId) {
+        const idx = state.ws.findIndex(w => w.id === editId);
+        if (idx === -1) return;
+        const old = state.ws[idx];
+        applyMovementDelta(old.code, old.status, old.qty, -1);
+        if (status === "SORTIE" && item.final < qty) {
+          applyMovementDelta(old.code, old.status, old.qty, 1);
+          return showToast(`الرصيد (${item.final}) أقل من كمية الهدر (${qty})`, "error");
+        }
+        applyMovementDelta(code, status, qty, 1);
+        state.ws[idx] = { id: editId, date, code, name: item.name, status, qty, unit: item.unit, dest };
+        logAudit("WS_EDIT", `${code} (${status})`, `${old.status} ${old.qty}`, `${status} ${qty}`);
+        cancelEditWS();
+      } else {
+        if (status === "SORTIE" && item.final < qty) {
+          return showToast(`الرصيد الحالي (${item.final}) أقل من كمية الهدر (${qty})`, "error");
+        }
+        applyMovementDelta(code, status, qty, 1);
+        state.ws.unshift({ id: "WS-" + Date.now(), date, code, name: item.name, status, qty, unit: item.unit, dest });
+        logAudit("WS_CREATE", `${code} (${status})`, "-", `${qty} ${item.unit} -> ${dest}`);
+      }
+      saveState();
+      renderAll();
+      document.getElementById("ws-qty").value = "";
+      showToast(editId ? "تم تعديل حركة الهدر" : "تم تسجيل حركة الهدر", "success");
+    }
+
+    function deleteWS(id) {
+      if (!getPerm().canEditDelete) return showToast("لا تملك صلاحية حذف الهدر", "error");
+      const idx = state.ws.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const w = state.ws[idx];
+      if (!confirm(`تأكيد حذف حركة الهدر للكود ${w.code}؟`)) return;
+      applyMovementDelta(w.code, w.status, w.qty, -1);
+      state.ws.splice(idx, 1);
+      logAudit("WS_DELETE", `${w.code} (${w.status})`, `${w.qty} ${w.unit}`, "deleted");
+      saveState();
+      renderAll();
+      showToast("تم حذف حركة الهدر");
+    }
+
+    function renderDashboard() {
+      const recon = computeReconciliation();
+      const total = state.db.length || 1;
+      const positive = state.db.filter(i => i.final > 0).length;
+      const zeroOrNeg = state.db.filter(i => i.final <= 0).length;
+      const mismatches = recon.filter(r => Math.abs(r.diff) > 1e-6).length;
+      const entreCount = state.rm.filter(m => m.status === "ENTRE").length;
+      const sortieCount = state.rm.filter(m => m.status === "SORTIE").length;
+      const healthPct = Math.round((positive / total) * 100);
+
+      const hBar = document.getElementById("health-bar");
+      const hPct = document.getElementById("health-pct");
+      if (hBar && hPct) {
+        hBar.style.width = healthPct + "%";
+        hPct.textContent = healthPct + "%";
+        hPct.className = `font-mono font-extrabold ${healthPct >= 80 ? "text-emerald-400" : healthPct >= 50 ? "text-amber-400" : "text-rose-400"}`;
+      }
+
+      document.getElementById("kpi-cards").innerHTML = `
+        <div class="glass kpi-card rounded-2xl p-4 border-t-2 border-t-slate-500">
+          <div class="text-[11px] text-slate-400 font-semibold">إجمالي الأصناف (SKU)</div>
+          <div class="text-2xl font-extrabold font-mono mt-1 text-white">${state.db.length}</div>
+          <div class="text-[10px] text-slate-500 mt-1">نشط في قاعدة البيانات</div>
+        </div>
+        <div class="glass kpi-card rounded-2xl p-4 border-t-2 border-t-emerald-500">
+          <div class="text-[11px] text-slate-400 font-semibold">رصيد موجب (OK)</div>
+          <div class="text-2xl font-extrabold font-mono text-emerald-400 mt-1">${positive}</div>
+          <div class="text-[10px] text-emerald-400/70 mt-1">${healthPct}% من إجمالي الأصناف</div>
+        </div>
+        <div class="glass kpi-card rounded-2xl p-4 border-t-2 border-t-rose-500">
+          <div class="text-[11px] text-slate-400 font-semibold">صفر / سالب (ALERT)</div>
+          <div class="text-2xl font-extrabold font-mono text-rose-400 mt-1">${zeroOrNeg}</div>
+          <div class="text-[10px] text-rose-400/70 mt-1">يتطلب إعادة تموين</div>
+        </div>
+        <div class="glass kpi-card rounded-2xl p-4 border-t-2 border-t-sky-500">
+          <div class="text-[11px] text-slate-400 font-semibold">دخول / خروج (RM)</div>
+          <div class="text-xl font-extrabold font-mono text-sky-300 mt-1">${entreCount} / ${sortieCount}</div>
+          <div class="text-[10px] text-sky-300/70 mt-1">إجمالي الحركات: ${state.rm.length}</div>
+        </div>
+        <div class="glass kpi-card rounded-2xl p-4 border-t-2 border-t-amber-500">
+          <div class="text-[11px] text-slate-400 font-semibold">سجلات الهدر (WASTE)</div>
+          <div class="text-2xl font-extrabold font-mono text-amber-400 mt-1">${state.ws.length}</div>
+          <div class="text-[10px] text-amber-400/70 mt-1">قيد المراقبة الصناعية</div>
+        </div>
+        <div class="glass kpi-card rounded-2xl p-4 border-t-2 border-t-indigo-500">
+          <div class="text-[11px] text-slate-400 font-semibold">فروقات التدقيق (DIFF)</div>
+          <div class="text-2xl font-extrabold font-mono text-indigo-300 mt-1">${mismatches}</div>
+          <div class="text-[10px] text-indigo-300/70 mt-1">${mismatches === 0 ? "مطابقة مثالية 100%" : "بحاجة إلى مزامنة"}</div>
+        </div>
+      `;
+
+      // Render low/zero/negative stock alert table
+      const alerts = state.db.filter(i => i.final <= 0);
+      document.getElementById("alert-count-badge").textContent = `${alerts.length} صنف`;
+      document.getElementById("alert-tbody").innerHTML = alerts.length
+        ? alerts.map(i => `
+            <tr class="hover:bg-slate-800/40">
+              <td class="p-3 font-mono font-bold text-sky-300">${escapeHtml(i.code)}</td>
+              <td class="p-3 font-semibold text-white">${escapeHtml(i.name)}</td>
+              <td class="p-3 text-slate-300">${escapeHtml(i.placement || "-")}</td>
+              <td class="p-3 font-mono text-slate-400">${escapeHtml(i.unit)}</td>
+              <td class="p-3 font-mono">${i.initial}</td>
+              <td class="p-3 font-mono font-bold ${i.final < 0 ? "text-rose-400" : "text-amber-300"}">${i.final}</td>
+              <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${i.final < 0 ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300"}">${i.final < 0 ? "سالب" : "صفري"}</span></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="7" class="p-6 text-center text-emerald-400 font-semibold">لا توجد أصناف برصيد صفري أو سالب</td></tr>`;
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      if (typeof Chart === "undefined") return;
+
+      // 1. RM Status chart
+      const statusCounts = { ENTRE: 0, SORTIE: 0, RETOUR: 0 };
+      state.rm.forEach(m => { if (statusCounts[m.status] !== undefined) statusCounts[m.status]++; });
+      charts.status?.destroy();
+      charts.status = new Chart(document.getElementById("chart-status"), {
+        type: "doughnut",
+        data: {
+          labels: ["ENTRE", "SORTIE", "RETOUR"],
+          datasets: [{
+            data: [statusCounts.ENTRE, statusCounts.SORTIE, statusCounts.RETOUR],
+            backgroundColor: ["#10b981", "#f43f5e", "#0ea5e9"],
+            borderWidth: 0
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#cbd5e1" } } } }
+      });
+
+      // 2. Placement chart
+      const placeMap = {};
+      state.db.forEach(i => {
+        const p = i.placement || "غير محدد";
+        placeMap[p] = (placeMap[p] || 0) + 1;
+      });
+      const pLabels = Object.keys(placeMap).slice(0, 8);
+      charts.placement?.destroy();
+      charts.placement = new Chart(document.getElementById("chart-placement"), {
+        type: "bar",
+        data: {
+          labels: pLabels,
+          datasets: [{
+            label: "عدد الأصناف",
+            data: pLabels.map(k => placeMap[k]),
+            backgroundColor: "#6366f1",
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } }
+          }
+        }
+      });
+
+      // 3. Audit variance chart
+      const recon = computeReconciliation();
+      const matched = recon.filter(r => Math.abs(r.diff) <= 1e-6).length;
+      const mismatched = recon.length - matched;
+      charts.audit?.destroy();
+      charts.audit = new Chart(document.getElementById("chart-audit"), {
+        type: "pie",
+        data: {
+          labels: ["متطابق (DIFF = 0)", "فروقات (DIFF ≠ 0)"],
+          datasets: [{
+            data: [matched, mismatched],
+            backgroundColor: ["#22c55e", "#f59e0b"],
+            borderWidth: 0
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#cbd5e1" } } } }
+      });
+    }
+
+    function renderRM() {
+      const q = (document.getElementById("rm-search")?.value || "").trim().toLowerCase();
+      const statusFilter = document.getElementById("rm-filter-status")?.value || "";
+      const perm = getPerm();
+
+      const rows = state.rm.filter(m => {
+        if (statusFilter && m.status !== statusFilter) return false;
+        if (!q) return true;
+        return [m.doc, m.code, m.name, m.dest, m.supplier, m.note].some(v => String(v || "").toLowerCase().includes(q));
+      });
+
+      document.getElementById("rm-count").textContent = rows.length;
+      document.getElementById("rm-tbody").innerHTML = rows.length
+        ? rows.map(m => {
+            const badge = m.status === "ENTRE"
+              ? "bg-emerald-500/20 text-emerald-300"
+              : m.status === "SORTIE"
+                ? "bg-rose-500/20 text-rose-300"
+                : "bg-sky-500/20 text-sky-300";
+            return `
+              <tr class="hover:bg-slate-800/40">
+                <td class="p-3 font-mono text-indigo-300">${escapeHtml(m.doc)}</td>
+                <td class="p-3 font-mono text-slate-300">${escapeHtml(m.date)}</td>
+                <td class="p-3 font-mono font-bold text-sky-300">${escapeHtml(m.code)}</td>
+                <td class="p-3 text-white">${escapeHtml(m.name)}</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${badge}">${escapeHtml(m.status)}</span></td>
+                <td class="p-3 font-mono font-bold">${m.qty}</td>
+                <td class="p-3 font-mono text-slate-400">${escapeHtml(m.unit)}</td>
+                <td class="p-3 text-slate-300">${escapeHtml(m.dest || "-")}</td>
+                <td class="p-3 text-slate-300">${escapeHtml(m.supplier || "-")}</td>
+                <td class="p-3 text-slate-400">${escapeHtml(m.note || "-")}</td>
+                <td class="p-3 no-print whitespace-nowrap">
+                  ${perm.canEditDelete ? `
+                    <button onclick="editRM('${m.id}')" class="px-2 py-1 rounded bg-sky-600/80 hover:bg-sky-500 text-xs font-bold text-white ml-1">تعديل</button>
+                    <button onclick="deleteRM('${m.id}')" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white">حذف</button>
+                  ` : `<span class="text-xs text-slate-500">عرض فقط</span>`}
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="11" class="p-6 text-center text-slate-400">لا توجد حركات مطابقة</td></tr>`;
+    }
+
+    function renderWS() {
+      const q = (document.getElementById("ws-search")?.value || "").trim().toLowerCase();
+      const statusFilter = document.getElementById("ws-filter-status")?.value || "";
+      const perm = getPerm();
+
+      const rows = state.ws.filter(w => {
+        if (statusFilter && w.status !== statusFilter) return false;
+        if (!q) return true;
+        return [w.code, w.name, w.dest].some(v => String(v || "").toLowerCase().includes(q));
+      });
+
+      document.getElementById("ws-count").textContent = rows.length;
+      document.getElementById("ws-tbody").innerHTML = rows.length
+        ? rows.map(w => `
+            <tr class="hover:bg-slate-800/40">
+              <td class="p-3 font-mono text-slate-300">${escapeHtml(w.date)}</td>
+              <td class="p-3 font-mono font-bold text-amber-300">${escapeHtml(w.code)}</td>
+              <td class="p-3 text-white">${escapeHtml(w.name)}</td>
+              <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${w.status === "SORTIE" ? "bg-rose-500/20 text-rose-300" : "bg-emerald-500/20 text-emerald-300"}">${escapeHtml(w.status)}</span></td>
+              <td class="p-3 font-mono font-bold">${w.qty}</td>
+              <td class="p-3 font-mono text-slate-400">${escapeHtml(w.unit)}</td>
+              <td class="p-3 text-slate-300">${escapeHtml(w.dest || "-")}</td>
+              <td class="p-3 no-print">
+                ${perm.canEditDelete
+                  ? `<button onclick="editWS('${w.id}')" class="px-2 py-1 rounded bg-sky-600/80 hover:bg-sky-500 text-xs font-bold text-white ml-1">تعديل</button>
+                     <button onclick="deleteWS('${w.id}')" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white">حذف</button>`
+                  : `<span class="text-xs text-slate-500">عرض فقط</span>`}
+              </td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد سجلات هدر مطابقة</td></tr>`;
+    }
+
+    function renderDB() {
+      const q = (document.getElementById("db-search")?.value || "").trim().toLowerCase();
+      const placement = document.getElementById("db-placement")?.value || "";
+      const diffFilter = document.getElementById("db-diff-filter")?.value || "";
+
+      const rows = computeReconciliation().filter(r => {
+        if (placement && r.placement !== placement) return false;
+        if (diffFilter === "mismatch" && Math.abs(r.diff) <= 1e-6) return false;
+        if (diffFilter === "zero" && r.final > 0) return false;
+        if (!q) return true;
+        return [r.code, r.name, r.placement].some(v => String(v || "").toLowerCase().includes(q));
+      });
+
+      document.getElementById("db-tbody").innerHTML = rows.length
+        ? rows.map(r => {
+            const hasDiff = Math.abs(r.diff) > 1e-6;
+            const perm = getPerm();
+            return `
+              <tr class="hover:bg-slate-800/40 ${hasDiff ? "bg-amber-500/5" : ""}">
+                <td class="p-3 font-mono font-bold text-sky-300">${escapeHtml(r.code)}</td>
+                <td class="p-3 text-white font-semibold">${escapeHtml(r.name)}</td>
+                <td class="p-3 text-slate-300">${escapeHtml(r.placement || "-")}</td>
+                <td class="p-3 font-mono text-slate-400">${escapeHtml(r.unit)}</td>
+                <td class="p-3 font-mono">${r.initial}</td>
+                <td class="p-3 font-mono text-emerald-300">${r.entre}</td>
+                <td class="p-3 font-mono text-sky-300">${r.retour}</td>
+                <td class="p-3 font-mono text-rose-300">${r.sortie}</td>
+                <td class="p-3 font-mono text-indigo-200 font-bold">${r.calcFinal}</td>
+                <td class="p-3 font-mono text-white font-bold">${r.final}</td>
+                <td class="p-3 font-mono font-bold ${hasDiff ? "text-amber-300" : "text-emerald-400"}">${r.diff}</td>
+                <td class="p-3 no-print whitespace-nowrap">
+                  ${perm.canEditDelete
+                    ? `<button onclick="editDB('${escapeHtml(r.code)}')" class="px-2 py-1 rounded bg-sky-600/80 hover:bg-sky-500 text-xs font-bold text-white ml-1">تعديل</button>
+                       <button onclick="deleteDB('${escapeHtml(r.code)}')" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white">حذف</button>`
+                    : `<span class="text-xs text-slate-500">عرض فقط</span>`}
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="12" class="p-6 text-center text-slate-400">لا توجد أصناف مطابقة</td></tr>`;
+    }
+
+    function renderAudit() {
+      document.getElementById("audit-count").textContent = `${state.audit.length} عملية`;
+      document.getElementById("audit-tbody").innerHTML = state.audit.length
+        ? state.audit.map(a => `
+            <tr class="hover:bg-slate-800/40">
+              <td class="p-3 font-mono text-xs text-slate-400">${escapeHtml(a.ts)}</td>
+              <td class="p-3 text-indigo-300 font-semibold">${escapeHtml(a.role)}</td>
+              <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-xs font-bold">${escapeHtml(a.action)}</span></td>
+              <td class="p-3 text-white">${escapeHtml(a.detail)}</td>
+              <td class="p-3 font-mono text-xs text-slate-400">${escapeHtml(a.before)}</td>
+              <td class="p-3 font-mono text-xs text-sky-300">${escapeHtml(a.after)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" class="p-6 text-center text-slate-400">السجل فارغ</td></tr>`;
+    }
+
+    // Voucher Modal Helpers
+    function openVoucherModal() {
+      const docs = [...new Set(state.rm.map(m => m.doc).filter(Boolean))];
+      const sel = document.getElementById("voucher-doc-select");
+      sel.innerHTML = docs.length
+        ? docs.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")
+        : `<option value="">لا توجد سندات</option>`;
+      renderVoucherPreview();
+      document.getElementById("voucher-modal").classList.remove("hidden");
+    }
+
+    function closeVoucherModal() {
+      document.getElementById("voucher-modal").classList.add("hidden");
+    }
+
+    function renderVoucherPreview() {
+      const doc = document.getElementById("voucher-doc-select").value;
+      const items = state.rm.filter(m => m.doc === doc);
+      const container = document.getElementById("voucher-content");
+      if (!items.length) {
+        container.innerHTML = `<p class="text-center text-slate-500 py-8">اختر سنداً لعرض تفاصيله.</p>`;
+        return;
+      }
+      const first = items[0];
+      container.innerHTML = `
+        <div class="flex items-start justify-between border-b border-slate-300 pb-3">
+          <div>
+            <h4 class="text-lg font-extrabold text-slate-900">BON DE MOUVEMENT — SPA LED GOLD SK</h4>
+            <p class="text-xs text-slate-500">N° Document: <strong class="font-mono">${escapeHtml(doc)}</strong> • Date: <strong class="font-mono">${escapeHtml(first.date)}</strong></p>
+          </div>
+          <div class="text-left text-xs text-slate-600">
+            <div>الوجهة: <strong>${escapeHtml(first.dest || "-")}</strong></div>
+            <div>المورد: <strong>${escapeHtml(first.supplier || "-")}</strong></div>
+          </div>
+        </div>
+        <table class="w-full text-right border-collapse border border-slate-300 text-xs">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-300 p-2">الكود</th>
+              <th class="border border-slate-300 p-2">الصنف</th>
+              <th class="border border-slate-300 p-2">الحالة</th>
+              <th class="border border-slate-300 p-2">الكمية</th>
+              <th class="border border-slate-300 p-2">الوحدة</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(m => `
+              <tr>
+                <td class="border border-slate-300 p-2 font-mono font-bold">${escapeHtml(m.code)}</td>
+                <td class="border border-slate-300 p-2">${escapeHtml(m.name)}</td>
+                <td class="border border-slate-300 p-2 font-bold">${escapeHtml(m.status)}</td>
+                <td class="border border-slate-300 p-2 font-mono font-bold">${m.qty}</td>
+                <td class="border border-slate-300 p-2 font-mono">${escapeHtml(m.unit)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function printVoucher() {
+      const content = document.getElementById("voucher-content").innerHTML;
+      const win = window.open("", "_blank", "width=900,height=650");
+      win.document.write(`<html dir="rtl"><head><title>Voucher</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6">${content}</body></html>`);
+      win.document.close();
+      win.focus();
+      setTimeout(() => { win.print(); win.close(); }, 300);
+    }
+
+    // Backup / Restore / Export / Reset
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `MP_Warehouse_Pro_Backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      logAudit("BACKUP_JSON", "تصدير نسخة احتياطية JSON");
+      saveState();
+      renderAudit();
+      showToast("تم تصدير النسخة الاحتياطية JSON", "success");
+    }
+
+    function importJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!confirm("استبدال البيانات الحالية بالنسخة المستعادة؟ سيتم استبدال المخزون والحركات والسجل.")) {
+        e.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!validateStateShape(parsed)) throw new Error("Invalid format");
+          const dbCodes = new Set(parsed.db.map(i => i.code));
+          if (parsed.rm.some(m => !dbCodes.has(m.code)) || parsed.ws.some(w => !dbCodes.has(w.code))) {
+            throw new Error("Unknown inventory code");
+          }
+          state = {
+            role: authenticatedRole || parsed.role || state.role,
+            db: parsed.db,
+            rm: parsed.rm,
+            ws: parsed.ws,
+            audit: Array.isArray(parsed.audit) ? parsed.audit : state.audit
+          };
+          logAudit("RESTORE_JSON", `استعادة الملف ${file.name}`);
+          saveState();
+          populateSelects();
+          applyRoleUI();
+          renderAll();
+          showToast("تمت استعادة النسخة الاحتياطية بنجاح", "success");
+          e.target.value = "";
+        } catch (err) {
+          showToast("ملف JSON غير صالح", "error");
+          e.target.value = "";
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCSV(type) {
+      const rows = type === "db" ? computeReconciliation() : type === "rm" ? state.rm : state.ws;
+      if (!rows.length) return;
+      const headers = Object.keys(rows[0]);
+      const safeCell = value => {
+        let text = String(value ?? "");
+        if (/^[=+\-@]/.test(text)) text = "'" + text;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
+      const csv = [headers.join(","), ...rows.map(r => headers.map(h => safeCell(r[h])).join(","))].join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `SPA_LED_GOLD_SK_${type}_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      logAudit("EXPORT_CSV", `تصدير ${type.toUpperCase()}`);
+      saveState();
+      renderAudit();
+      showToast(`تم تصدير CSV (${type.toUpperCase()})`, "success");
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderRM();
+      renderWS();
+      renderDB();
+      renderAudit();
+    }
+
+    // Bootstrap
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById("rm-date").value = today;
+    document.getElementById("ws-date").value = today;
+    function updateClock() {
+      const el = document.getElementById("live-clock");
+      if (el) el.textContent = new Date().toLocaleTimeString("en-GB", { hour12: false });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+    genDocNumber();
+    populateSelects();
+    applyRoleUI();
+    renderAll();
+
+    window.addEventListener("storage", event => {
+      if (event.key !== STORAGE_KEY) return;
+      try {
+        const next = JSON.parse(event.newValue);
+        if (validateStateShape(next)) {
+          state = next;
+          populateSelects();
+          applyRoleUI();
+          renderAll();
+          showToast("تمت مزامنة آخر البيانات من علامة تبويب أخرى", "success");
+        }
+      } catch (_) {}
+    });
+
+    window.addEventListener("keydown", event => {
+      if (event.key === "Escape") closeVoucherModal();
+    });
+  </script>
+</body>
+</html>

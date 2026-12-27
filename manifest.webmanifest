@@ -1,0 +1,13 @@
+{
+  "name": "MP Warehouse Pro",
+  "short_name": "MP Warehouse",
+  "description": "Warehouse and reconciliation system for SPA LED GOLD SK",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#040812",
+  "theme_color": "#0ea5e9",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": []
+}
