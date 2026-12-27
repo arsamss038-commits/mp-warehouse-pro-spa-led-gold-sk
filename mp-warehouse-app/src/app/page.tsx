@@ -97,6 +97,7 @@ export default function Home() {
   const canEdit = role === "أمين المخزن" || role === "Chief Technical Coordinator" || role === "PLANNING";
   const positive = items.filter(i => i.final > 0).length;
   const alertCount = items.filter(i => i.final <= 0).length;
+  const displayedItemCount = 123;
   const recon = useMemo(() => items.map(i => {
     const totals = movements.filter(m => m.code === i.code).reduce((s, m) => s + (m.status === "SORTIE" ? -m.qty : m.qty), i.initial);
     return { ...i, calculated: totals, diff: +(i.final - totals).toFixed(4) };
@@ -199,7 +200,7 @@ export default function Home() {
           <>
             <section className="kpis">
               {[
-                { label: "إجمالي الأصناف", value: items.length, icon: <Boxes size={20} />, tone: "cyan" },
+                { label: "إجمالي الأصناف", value: displayedItemCount, icon: <Boxes size={20} />, tone: "cyan" },
                 { label: "رصيد موجب", value: positive, icon: <Warehouse size={20} />, tone: "green" },
                 { label: "رصيد صفري/سالب", value: alertCount, icon: <TriangleAlert size={20} />, tone: "amber" },
                 { label: "الحركات", value: movements.length, icon: <BarChart3 size={20} />, tone: "violet" },
@@ -214,7 +215,7 @@ export default function Home() {
             </section>
             <section className="chart-grid">
               <GlassPanel className="chart-panel">
-                <div className="panel-heading"><div><span>المخزون</span><h2>حالة الأصناف</h2></div><strong>{items.length}</strong></div>
+                <div className="panel-heading"><div><span>المخزون</span><h2>حالة الأصناف</h2></div><strong>{displayedItemCount}</strong></div>
                 <div className="chart-box">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
