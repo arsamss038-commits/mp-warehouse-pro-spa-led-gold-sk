@@ -21,6 +21,54 @@ const PINS: Record<Role, string> = {
 
 const SEED: Item[] = seedItems as Item[];
 
+type ToastSeverity = "success" | "warning" | "error" | "info";
+type LiquidToast = {
+  id: string;
+  message: string;
+  severity: ToastSeverity;
+  role: Role;
+  doc?: string;
+  undo?: () => void;
+};
+
+function LiquidToastStack({ toasts, onDismiss }: { toasts: LiquidToast[]; onDismiss: (id: string) => void }) {
+  return (
+    <div className="liquid-toast-stack" aria-live="polite" aria-label="الإشعارات">
+      {toasts.map(toast => (
+        <div className={`liquid-toast toast-${toast.severity}`} key={toast.id}>
+          <span className="toast-accent" />
+          <div className="toast-copy">
+            <strong>{toast.message}</strong>
+            <div className="toast-pills">
+              <span>{toast.role}</span>
+              {toast.doc && <span>{toast.doc}</span>}
+            </div>
+          </div>
+          {toast.undo && <button className="toast-undo" onClick={() => { toast.undo?.(); onDismiss(toast.id); }}>تراجع 5ث</button>}
+          <button className="toast-dismiss" aria-label="إغلاق الإشعار" onClick={() => onDismiss(toast.id)}>×</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NotificationDrawer({ open, toasts, onClose }: { open: boolean; toasts: LiquidToast[]; onClose: () => void }) {
+  if (!open) return null;
+  return (
+    <aside className="liquid-notification-drawer" aria-label="مركز الإشعارات والتدقيق">
+      <div className="drawer-heading"><div><span>المركز العائم</span><h2>الإشعارات والتدقيق</h2></div><button onClick={onClose} aria-label="إغلاق الدرج">×</button></div>
+      <div className="drawer-list">
+        {toasts.length ? toasts.map(toast => (
+          <div className={`drawer-item drawer-${toast.severity}`} key={toast.id}>
+            <strong>{toast.message}</strong>
+            <div className="toast-pills"><span>{toast.role}</span>{toast.doc && <span>{toast.doc}</span>}</div>
+          </div>
+        )) : <p className="muted">لا توجد إشعارات جديدة.</p>}
+      </div>
+    </aside>
+  );
+}
+
 function GlassPanel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`glass-panel ${className}`}>{children}</section>;
 }
@@ -63,6 +111,13 @@ export default function Home() {
   const [waste, setWaste] = useState<WasteMovement[]>(seedWaste as WasteMovement[]);
   const [tab, setTab] = useState("dashboard");
   const [toast, setToast] = useState("");
+  const [toasts, setToasts] = useState<LiquidToast[]>([]);
+  const [notificationDrawer, setNotificationDrawer] = useState(false);
+  const [securityPopover, setSecurityPopover] = useState(false);
+  const [movementSheet, setMovementSheet] = useState(false);
+  const [inspectItem, setInspectItem] = useState<(Item & { calculated?: number; diff?: number; dest?: string; qty?: number; auditStatus?: string }) | null>(null);
+  const [selectedCode, setSelectedCode] = useState("");
+  const [movementPreview, setMovementPreview] = useState({ code: SEED[0]?.code || "", status: "ENTRE", qty: 0 });
   const [search, setSearch] = useState("");
 
   useEffect(() => {
@@ -103,8 +158,12 @@ export default function Home() {
     return { ...i, calculated: totals, diff: +(i.final - totals).toFixed(4) };
   }), [items, movements]);
 
-  function notify(message: string) {
+  function notify(message: string, severity: ToastSeverity = "info", doc?: string, undo?: () => void) {
+    const id = crypto.randomUUID();
+    const activeRole = role || loginRole;
     setToast(message);
+    setToasts(current => [{ id, message, severity, role: activeRole, doc, undo }, ...current].slice(0, 5));
+    window.setTimeout(() => setToasts(current => current.filter(item => item.id !== id)), undo ? 5000 : 4200);
     window.setTimeout(() => setToast(""), 2600);
   }
 
@@ -127,13 +186,15 @@ export default function Home() {
     const qty = Number((document.getElementById("movement-qty") as HTMLInputElement).value);
     const dest = (document.getElementById("movement-dest") as HTMLInputElement).value;
     const item = items.find(i => i.code === code);
-    if (!item || !qty || qty <= 0) return notify("أدخل كمية صحيحة");
-    if (status === "SORTIE" && item.final < qty) return notify("الكمية المطلوبة أكبر من الرصيد");
+    if (!item || !qty || qty <= 0) return notify("أدخل كمية صحيحة", "error");
+    if (status === "SORTIE" && item.final < qty) return notify("الكمية المطلوبة أكبر من الرصيد", "warning");
     const nextFinal = +(item.final + (status === "SORTIE" ? -qty : qty)).toFixed(4);
+    const doc = `DOC-${1001 + movements.length}`;
     setItems(prev => prev.map(i => i.code === code ? { ...i, final: nextFinal } : i));
-    setMovements(prev => [{ id: crypto.randomUUID(), doc: `DOC-${1001 + prev.length}`, date: new Date().toISOString().slice(0, 10), code, status, qty, dest }, ...prev]);
+    setMovements(prev => [{ id: crypto.randomUUID(), doc, date: new Date().toISOString().slice(0, 10), code, status, qty, dest }, ...prev]);
     (document.getElementById("movement-qty") as HTMLInputElement).value = "";
-    notify("تم تسجيل الحركة وتحديث المخزون");
+    notify("تم تسجيل الحركة وتحديث المخزون", "success", doc);
+    setMovementSheet(false);
   }
 
   function deleteMovement(id: string) {
@@ -141,10 +202,23 @@ export default function Home() {
     const movement = movements.find(m => m.id === id);
     if (!movement) return;
     if (!confirm("تأكيد حذف الحركة وعكس أثرها؟")) return;
+    const deletedIndex = movements.findIndex(m => m.id === id);
     setItems(prev => prev.map(i => i.code === movement.code
       ? { ...i, final: +(i.final + (movement.status === "SORTIE" ? movement.qty : -movement.qty)).toFixed(4) }
       : i));
     setMovements(prev => prev.filter(m => m.id !== id));
+    notify(`تم حذف الحركة وعكس أثرها`, "warning", movement.doc, () => {
+      setMovements(current => {
+        if (current.some(m => m.id === movement.id)) return current;
+        const restored = [...current];
+        restored.splice(Math.max(0, deletedIndex), 0, movement);
+        return restored;
+      });
+      setItems(current => current.map(i => i.code === movement.code
+        ? { ...i, final: +(i.final + (movement.status === "SORTIE" ? -movement.qty : movement.qty)).toFixed(4) }
+        : i));
+      notify("تم التراجع عن حذف الحركة", "success", movement.doc);
+    });
   }
 
   if (!role) {
@@ -177,7 +251,7 @@ export default function Home() {
         <div className="brand-line"><div className="brand small liquid-logo"><span>MP</span></div><div><h1>MP Warehouse Pro</h1><span>SPA LED GOLD SK</span></div></div>
         <div className="header-actions">
           <input type="search" placeholder="بحث شامل..." value={search} onChange={e => setSearch(e.target.value)} />
-          <span className="role"><ShieldCheck size={14} />{role}</span>
+          <button className="role role-badge" onClick={() => setNotificationDrawer(open => !open)} aria-expanded={notificationDrawer}><ShieldCheck size={14} />{role}<span className="notification-count">{toasts.length}</span></button>
           <button className="ghost" onClick={() => { sessionStorage.clear(); setRole(null); }}>خروج</button>
         </div>
       </header>
@@ -191,11 +265,19 @@ export default function Home() {
         ].map(([id, label, icon]) => <button key={String(id)} className={tab === id ? "active" : ""} onClick={() => setTab(String(id))}>{icon}{label}</button>)}
       </GlassNav>
       <main>
-        <GlassPanel className="security-banner">
-          <div className="banner-icon"><ShieldCheck size={20} /></div>
-          <div><strong>تذكير أمني للإنتاج</strong><p>يُرجى تدوير الأرقام السرية الافتراضية، والبيانات مخزنة محلياً فقط حتى الربط بـ Supabase أو مصادقة خلفية.</p></div>
-          <span className="banner-status">{role}</span>
-        </GlassPanel>
+        <div className="security-float">
+          <button className="security-pill" onClick={() => setSecurityPopover(open => !open)} aria-expanded={securityPopover}>
+            <ShieldCheck size={16} /><span>تنبيه أمني</span><strong>{role}</strong>
+          </button>
+          {securityPopover && (
+            <GlassPanel className="security-popover">
+              <button className="popover-close" onClick={() => setSecurityPopover(false)} aria-label="إغلاق">×</button>
+              <strong>تذكير أمني للإنتاج</strong>
+              <p>يُرجى تدوير الأرقام السرية الافتراضية قبل الاعتماد الإنتاجي.</p>
+              <p>البيانات مخزنة محلياً فقط حتى الربط بـ Supabase أو مصادقة خلفية.</p>
+            </GlassPanel>
+          )}
+        </div>
         {tab === "dashboard" && (
           <>
             <section className="kpis">
@@ -258,19 +340,24 @@ export default function Home() {
         )}
         {tab === "movements" && (
           <>
-            {canEdit && <GlassPanel className="form-panel">
+            {canEdit && <button className="open-movement-sheet" onClick={() => setMovementSheet(open => !open)} aria-expanded={movementSheet}><Package size={17} />تسجيل حركة جديدة</button>}
+            {canEdit && movementSheet && <GlassPanel className="floating-movement-sheet form-panel">
               <h2>تسجيل حركة جديدة</h2>
               <div className="form-grid">
-                <label>الصنف<select id="movement-code">{items.map(i => <option value={i.code} key={i.code}>{i.code} — {i.name}</option>)}</select></label>
-                <label>الحالة<select id="movement-status"><option>ENTRE</option><option>SORTIE</option><option>RETOUR</option></select></label>
-                <label>الكمية<input id="movement-qty" type="number" min="0.0001" step="any" /></label>
+                <label>الصنف<select id="movement-code" value={movementPreview.code} onChange={e => setMovementPreview(p => ({ ...p, code: e.target.value }))}>{items.map(i => <option value={i.code} key={i.code}>{i.code} — {i.name}</option>)}</select></label>
+                <label>الحالة<select id="movement-status" value={movementPreview.status} onChange={e => setMovementPreview(p => ({ ...p, status: e.target.value }))}><option value="ENTRE">ENTREE</option><option value="SORTIE">SORTIE</option><option value="RETOUR">RETOUR</option></select></label>
+                <label>الكمية<input id="movement-qty" type="number" min="0.0001" step="any" onChange={e => setMovementPreview(p => ({ ...p, qty: Number(e.target.value) || 0 }))} /></label>
                 <label>الوجهة<input id="movement-dest" /></label>
                 <button onClick={addMovement}>حفظ الحركة</button>
+              </div>
+              <div className="movement-live-preview" aria-live="polite">
+                <span>معاينة الحركة الحية</span>
+                <strong><span className={movementPreview.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{movementPreview.status === "ENTRE" ? "ENTREE" : movementPreview.status}</span><b>{movementPreview.qty.toLocaleString("ar-EG")}</b><em>{items.find(i => i.code === movementPreview.code)?.code || "-"}</em></strong>
               </div>
             </GlassPanel>}
             {!canEdit && <GlassPanel className="read-only-banner"><ShieldCheck size={18} /><div><strong>وضع مراقبة فقط</strong><p>لا يمكن التعديل أو الحذف بصلاحية مراقب الجودة.</p></div></GlassPanel>}
             <GlassPanel className="panel"><h2>سجل الحركات ({movements.length})</h2><div className="table-wrap"><table><thead><tr><th>السند</th><th>التاريخ</th><th>الكود</th><th>الحالة</th><th>الكمية</th><th>الوجهة</th>{canEdit && <th>إجراء</th>}</tr></thead><tbody>
-              {movements.map(m => <tr key={m.id}><td>{m.doc}</td><td>{m.date}</td><td>{m.code}</td><td>{m.status}</td><td>{m.qty}</td><td>{m.dest || "-"}</td>{canEdit && <td><button className="danger" onClick={() => deleteMovement(m.id)}>حذف</button></td>}</tr>)}
+              {movements.map(m => <tr key={m.id} onMouseEnter={() => setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string })} onClick={() => { setSelectedCode(m.code); setInspectItem({ ...items.find(i => i.code === m.code)!, dest: m.dest, qty: m.qty, auditStatus: m.status } as Item & { dest?: string; qty?: number; auditStatus?: string }); }}><td>{m.doc}</td><td>{m.date}</td><td>{m.code}</td><td><span className={m.status === "SORTIE" ? "badge-sortie" : "badge-entree"}>{m.status === "ENTRE" ? "ENTREE" : m.status}</span></td><td>{m.qty}</td><td>{m.dest || "-"}</td>{canEdit && <td><button className="danger" onClick={event => { event.stopPropagation(); deleteMovement(m.id); }}>حذف</button></td>}</tr>)}
             </tbody></table></div></GlassPanel>
           </>
         )}
@@ -288,7 +375,24 @@ export default function Home() {
           <GlassPanel className="panel"><h2>سجل التدقيق</h2><p className="muted">تُحفظ العمليات في سجل المتصفح المحلي. ربط Supabase سيتيح السجل المركزي غير القابل للتعديل.</p><div className="audit">{movements.map(m => <div key={m.id}><span>{m.date}</span><strong>{m.status}</strong><span>{m.code} — {m.qty}</span></div>)}</div></GlassPanel>
         )}
       </main>
-      {toast && <div className="toast">{toast}</div>}
+      {selectedCode && (
+        <div className="floating-selection-dock">
+          <span>المحدد</span><strong>{selectedCode}</strong>
+          {canEdit ? <button onClick={() => setMovementSheet(true)}>حركة جديدة</button> : <button disabled title="غير متاح لدور مراقب الجودة">حركة جديدة</button>}
+          {canEdit ? <button className="danger" onClick={() => setSelectedCode("")}>إلغاء التحديد</button> : <button className="danger" disabled title="غير متاح لدور مراقب الجودة">حذف معطل</button>}
+        </div>
+      )}
+      {inspectItem && (
+        <GlassPanel className="floating-inspect-card">
+          <button className="inspect-close" onClick={() => setInspectItem(null)} aria-label="إغلاق بطاقة الفحص">×</button>
+          <span>فحص الصنف</span><strong>{inspectItem.code}</strong>
+          <p>{inspectItem.name}</p>
+          <div className="inspect-grid"><div><span>الوجهة</span><b>{inspectItem.dest || inspectItem.placement || "-"}</b></div><div><span>الكمية</span><b>{inspectItem.qty?.toLocaleString("ar-EG") || inspectItem.final}</b></div><div><span>التدقيق</span><b className={inspectItem.auditStatus === "SORTIE" ? "warn" : "ok"}>{inspectItem.auditStatus || "مطابق"}</b></div></div>
+        </GlassPanel>
+      )}
+      <NotificationDrawer open={notificationDrawer} toasts={toasts} onClose={() => setNotificationDrawer(false)} />
+      <LiquidToastStack toasts={toasts} onDismiss={id => setToasts(current => current.filter(item => item.id !== id))} />
+      {toast && <div className="toast" hidden>{toast}</div>}
     </div>
   );
 }
